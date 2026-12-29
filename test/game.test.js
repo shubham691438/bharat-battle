@@ -232,3 +232,13 @@ test('in the war, a very big city fills energy slower, and a city match has no s
   g.owner.fill(0); assert.ok(g.balance(t + 20000).includes(1)); assert.equal(g.slow[0], 1)
   const d = make(); d.owner.fill(1); d.balance(0); assert.equal(d.slow[0], 1)
 })
+
+test('in the war, rivals fight cities with players in them and leave the others alone', () => {
+  const g = make({ dayMs: DAY, now: ist(30, 2), seats: 8 }); let t = ist(30, 2)
+  // A full map: every tile belongs to the nearest city.
+  tiles.forEach((v, i) => { if (!g.owner[i]) { g.owner[i] = 1 + g.board.bases.reduce((a, b, n) => (tiles[b].x - v.x) ** 2 + (tiles[b].y - v.y) ** 2 < (tiles[g.board.bases[a]].x - v.x) ** 2 + (tiles[g.board.bases[a]].y - v.y) ** 2 ? n : a, 0); g.hp[i] = g.holdOf(i) } })
+  const p = g.player('a', 9, t); p.online = 1; g.seatBots(t)
+  const from = g.owner.slice(); for (const end = t + 280000; t < end; t += 250) g.runBots(t)
+  const changed = [...g.owner].map((o, i) => [from[i], o]).filter(([a, b]) => a !== b)
+  assert.ok(changed.length >= 4, 'the player feels it'); assert.ok(changed.every(([a]) => a === 9), 'only the city being played loses land'); assert.ok(changed.length < 60, 'but it is not a flood')
+})

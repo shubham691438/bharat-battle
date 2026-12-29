@@ -1,6 +1,6 @@
 # Settings for Fly.io. The name becomes your address: https://<name>.fly.dev
 app = "bharat-battle"
-primary_region = "bom" # Mumbai
+primary_region = "sin" # Singapore, the closest Fly.io region to India
 
 [env]
   IP_HEADER = "fly-client-ip"

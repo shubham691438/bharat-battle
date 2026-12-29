@@ -78,6 +78,7 @@ button.main { background: var(--ink); border-color: var(--ink); color: #fff }
 .sheet h2 { font-size: clamp(1.6rem, 6vw, 2.2rem) }
 .sheet > p { margin-top: 6px; max-width: 60ch }
 .sheet .row { margin-top: 16px }
+.feed { margin: 10px 0 0; font-weight: 600; min-height: 1.4em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
 .small { color: var(--soft); font-size: .9rem }
 .cities { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0 12px }
 .cities button { text-align: left; display: grid; grid-template-columns: 12px 1fr; gap: 0 12px; padding: 9px 12px 9px 0; overflow: hidden; align-items: center }

@@ -2,6 +2,8 @@
 
 **Twelve Indian cities, one live map, and a war that lasts all week.** Pick your city, tap to take land, and win medals every night at 9pm. It runs in the browser, so there is nothing to install.
 
+**[Play it now: bharat-battle.fly.dev](https://bharat-battle.fly.dev)**
+
 ![The live map of India, with twelve cities fighting for land](docs/start.jpg)
 
 | Fight in a room with friends | Take land and forts | Win medals every night |
@@ -54,7 +56,7 @@ Open http://localhost:3040. Friends on the same Wi-Fi can use your computer's ne
 - You have 10 energy. One comes back every 2 seconds in a chosen-cities match, and every 5 seconds in All India.
 - A tile is 1 point and a fort is 20. The most points at the end wins.
 - In the war, bots stand still unless a real person is online and has joined or tapped in the last 5 minutes. A city that has not grown since the start wins no medal.
-- When they are active, they mostly repair their city, settle empty land slowly and rarely attack, so land that people win stays won overnight.
+- While someone plays, the cities touching theirs and the three nearest join in: they take empty land, repair, and attack that person's city. Bots never attack a city with nobody playing, so land that people win stays won overnight.
 - Bots, called defenders in the game, fill the seats people have not taken, follow the same rules, and are never counted as people. How to play says the computer runs them.
 
 ## Settings
@@ -80,13 +82,13 @@ PEOPLE=1500 DUELS=150 npm run crowd
 
 `crowd` sends pretend players to the server on this computer. Do not run it during a real event.
 
-## Put it online (Fly.io, Mumbai)
+## Put it online (Fly.io, Singapore)
 
 Needs a Fly.io account with a card and the `flyctl` tool. Run these in this folder. Git is not needed.
 
 1. `fly auth login`
 2. `fly apps create bharat-battle` (if the name is taken, pick another and change `app` in `fly.toml`)
-3. `fly volumes create game_data --region bom --size 1`
+3. `fly volumes create game_data --region sin --size 1`
 4. `fly secrets set STATS_KEY=<a long password you make up>`
 5. `fly deploy --ha=false`
 

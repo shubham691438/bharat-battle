@@ -448,7 +448,7 @@ function showScores() {
   // Cheers need someone to see them.
   $('cheer').hidden = sum(state.people) < 2; if ($('cheer').hidden) $('faces').hidden = true
   $('crowd').textContent = me && sum(state.people) === 1 ? `You lead ${B.cities[me.team - 1].name}’s defenders. Invite a friend!` : sum(state.people) ? `${plural(sum(state.people), 'person', 'people')} playing` : 'No one is playing yet. Be the first!'
-  if (!B.picked) B.cities.forEach((t, n) => { $('cities').children[n].lastChild.textContent = state.people[n] ? `${plural(state.people[n], 'person', 'people')} playing` : '' })
+  if (!B.picked) B.cities.forEach((t, n) => { $('cities').children[n].lastChild.textContent = state.people[n] ? `${plural(state.people[n], 'person', 'people')} playing` : `${nth(placeOf(state.scores[n]))}, ${plural(state.scores[n], 'point', 'points')}` }); showFeed()
   const over = state.winner !== null && me
   if (over) {
     const [yes, all] = state.ready || [0, 1]
@@ -524,7 +524,7 @@ let ranks = []
 const nth = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th')
 function showRank() {
   const id = me ? B.cities[me.team - 1].id : picks[0], at = ranks.findIndex(r => r[0] === id), name = CITIES.get(id).name, d = days()
-  const text = at >= 0 ? `🏆 ${name} is ${nth(at + 1)} today with ${plural(ranks[at][1], 'tile', 'tiles')}` : ranks.length ? `🏆 ${CITIES.get(ranks[0][0]).name} leads today. Put ${name} on the board` : picking && mode === 'all' ? '🏆 No city has scored today. Be the first' : `🏆 No city has scored today. Make ${name} the first`
+  const text = at >= 0 ? `🏆 ${name} is ${nth(at + 1)} today: ${plural(ranks[at][1], 'tile', 'tiles')} taken by real people` : ranks.length ? `🏆 ${CITIES.get(ranks[0][0]).name} leads today. Put ${name} on the board` : picking && mode === 'all' ? '🏆 No city has scored today. Be the first' : `🏆 No city has scored today. Make ${name} the first`
   $('rank').textContent = text + (picking && d.n > 1 ? `. 🔥 ${d.n} days` : ''); $('result-rank').textContent = text
   $('rank-list').innerHTML = ranks.slice(0, 20).map(([v, n]) => `<li class="${v === id ? 'mine' : ''}"><span>${CITIES.get(v).name}</span><b>${n}</b></li>`).join('')
   $('rank-none').hidden = ranks.length > 0
@@ -560,7 +560,7 @@ function lobby() {
   $('join').hidden = false; $('result').hidden = $('dock').hidden = $('home').hidden = $('leave').hidden = true
   const duel = mode !== 'all', inRoom = mode === 'room'
   $('live').hidden = true; $('rank').hidden = inRoom
-  $('mode-duel').setAttribute('aria-pressed', duel); $('mode-all').setAttribute('aria-pressed', !duel); $('duel').hidden = !duel; $('cities').hidden = duel
+  $('mode-duel').setAttribute('aria-pressed', duel); $('mode-all').setAttribute('aria-pressed', !duel); $('duel').hidden = !duel; $('cities').hidden = duel; if (duel) $('feed').hidden = true
   if (duel) {
     lay(ALL)
     $('more').hidden = $('day').hidden = true; $('bar').hidden = false; $('clock').textContent = ''; $('crowd').textContent = 'Pick cities to start a battle'; $('table').innerHTML = ''; $('tug').innerHTML = ''; $('tug').dataset.key = ''
@@ -809,17 +809,27 @@ function connect() {
     }
   }
 }
+let raidAt = -1e9, fought = { text: '', at: -1e9 }
+// One line on the start screen says what is happening on the map right now, or who is ahead when it is quiet.
+function showFeed() {
+  const on = picking && mode === 'all' && !B.picked && state && state.winner === null; $('feed').hidden = !on; if (!on) return
+  const top = Math.max(...state.scores), first = B.cities.filter((t, n) => state.scores[n] === top).map(t => t.id)
+  $('feed').textContent = performance.now() - fought.at < 15000 ? '⚔️ ' + fought.text : first.length > 2 ? '👑 It’s wide open. Take the lead for your city' : `👑 ${names(first)} ${first.length > 1 ? 'share the lead' : 'leads'} with ${top} points. Can you catch up?`
+}
 function board(d) {
   if (d.getUint8(0) === 1) { for (let i = 0; i < tiles.length; i++) { owner[i] = d.getUint8(1 + i * 2); hp[i] = d.getUint8(2 + i * 2) } ready = true }
   else for (let k = 1; k < d.byteLength; k += 4) {
     const i = d.getUint16(k), o = d.getUint8(k + 2)
     if (o !== owner[i] && ready) {
       const mineNow = me && o === me.team, mineWas = me && owner[i] === me.team
+      if (picking && !B.picked && performance.now() - fought.at > 2500) { fought = { text: `${B.cities[o - 1].name} just took ${owner[i] ? 'a tile from ' + B.cities[owner[i] - 1].name : 'new land'}`, at: performance.now() }; showFeed() }
       if (view.z * HEX > 8) add('ring', i, { color: B.cities[o - 1].color })
       if (B.fort.has(i)) wave(i, .5, 6, 750)
       if (B.fort.has(i) && me) { if (mineNow) { play('fort'); burst(i, B.cities[o - 1].color, 24); add('ring', i, { big: true, len: 800, color: B.cities[o - 1].color }) } else if (mineWas) play('lost') }
       if (B.fort.has(i) && me) news(`${B.cities[o - 1].name} took the ${duo() ? B.fort.get(i).toLowerCase() : B.fort.get(i)} fort${owner[i] ? ' from ' + B.cities[owner[i] - 1].name : ''}.`)
     }
+    // Say who is attacking, at most twice a minute.
+    if (ready && me && owner[i] === me.team && o !== me.team && !B.fort.has(i) && state?.winner === null) { play('hit'); if (performance.now() - raidAt > 30000) { raidAt = performance.now(); news(`${B.cities[o - 1].name} is attacking and took one of your tiles!`) } }
     owner[i] = o; hp[i] = d.getUint8(k + 3)
   }
   dirty = true

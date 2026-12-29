@@ -187,33 +187,58 @@ export class Game {
   }
 
   // Someone is playing: online, and joined or tapped in the last five minutes.
-  awake(now) { for (const p of this.players.values()) if (p.online && now - p.seen < RULES.warIdleMs) return true; return false }
+  awake(now) { const n = this.board.cities.map(() => 0); for (const p of this.players.values()) if (p.online && now - p.seen < RULES.warIdleMs) n[p.team - 1]++; return n }
+
+  // The cities that fight back: every city touching one where people are playing, and the three nearest to it.
+  rivals(playing) {
+    const { bases } = this.board, hot = new Set()
+    playing.forEach((n, t) => {
+      if (!n) return
+      const from = tiles[bases[t]]
+      bases.map((b, k) => [k + 1, dist(tiles[b], from)]).filter(c => c[0] !== t + 1).sort((a, b) => a[1] - b[1]).slice(0, 3).forEach(c => hot.add(c[0]))
+      for (let i = 0; i < tiles.length; i++) if (this.owner[i] === t + 1) for (const j of tiles[i].near) if (this.owner[j] && this.owner[j] !== t + 1) hot.add(this.owner[j])
+    })
+    return hot
+  }
 
   runBots(now) {
     if (this.winner !== null) return
     // In the war, defenders stand still while no real person is playing, and start again one by one.
-    if (this.dayMs && !this.awake(now)) { for (const b of this.bots.flat()) b.next = now + this.rand() * RULES.warBotMs; return }
+    if (this.dayMs) {
+      const playing = this.awake(now), was = this.hot || new Set()
+      if (!playing.some(Boolean)) { this.hot = null; for (const b of this.bots.flat()) b.next = now + this.rand() * RULES.warBotMs; return }
+      if (now >= (this.hotAt || 0) || !this.hot || String(playing) !== this.playing) {
+        this.hot = this.rivals(playing); this.hotAt = now + 5000; this.playing = String(playing)
+        // Rivals join in within seconds, not at their next slow turn.
+        for (const t of this.hot) if (!was.has(t)) for (const b of this.bots[t - 1]) b.next = Math.min(b.next, now + this.rand() * RULES.warFightMs)
+      }
+      this.nowPlaying = playing
+    }
     for (const list of this.bots) for (const b of list) {
       if (now < b.next) continue
-      b.next = now + (this.dayMs ? (.5 + this.rand()) * RULES.warBotMs : (800 + this.rand() * 7000) * RULES.botRest) / this.speed(b.team)
+      b.next = now + (this.dayMs ? (.5 + this.rand()) * (this.hot.has(b.team) || this.nowPlaying[b.team - 1] ? RULES.warFightMs : RULES.warBotMs) : (800 + this.rand() * 7000) * RULES.botRest) / this.speed(b.team)
       if (this.refill(b, now).energy < 1) continue
       const i = this.dayMs ? this.defend(b.team, now) : this.chooseFor(b.team, now)
       if (i >= 0) this.tap(b, i, now)
     }
   }
 
-  // In the war, computer defenders mostly repair. They settle empty land slowly and rarely attack, so what people win stays won.
+  // In the war, defenders near a city where people are playing repair, take empty land and attack that city.
+  // They never attack a city with nobody playing, so what people win stays won while they are away.
   defend(team, now) {
-    const { open, base } = this.board, hurt = [], empty = []
+    const { open, base } = this.board, hurt = [], empty = [], prey = [], near = this.hot.has(team) || this.nowPlaying[team - 1] > 0
     for (let i = 0; i < tiles.length; i++) {
       if (this.owner[i] !== team) continue
       if (!base.has(i) && this.hp[i] < this.holdOf(i)) hurt.push(i)
-      for (const j of tiles[i].near) if (open[j] && !this.owner[j]) empty.push(j)
+      for (const j of tiles[i].near) if (open[j] && !base.has(j)) { const o = this.owner[j]; if (!o) empty.push(j); else if (o !== team && this.nowPlaying[o - 1]) prey.push(j) }
     }
-    const any = list => list[Math.floor(this.rand() * list.length)], luck = this.rand()
-    if (hurt.length) return any(hurt)
-    if (empty.length) return luck < RULES.warSettle ? any(empty) : -1
-    return luck < RULES.warAttack * (this.boost[team - 1] ? 4 : 1) ? this.chooseFor(team, now) : -1
+    const any = list => list[Math.floor(this.rand() * list.length)]
+    if (!near) return hurt.length ? any(hurt) : empty.length && this.rand() < RULES.warSettle ? any(empty) : -1
+    // A city's defenders do not attack for it: that is the players' job. More players face more attackers, up to five times.
+    const most = Math.min(5, Math.max(...this.nowPlaying)), attack = this.nowPlaying[team - 1] ? 0 : RULES.warAttack * most / this.hot.size
+    if (prey.length && this.rand() < attack) { const low = Math.min(...prey.map(j => this.hp[j])); return any(prey.filter(j => this.hp[j] === low)) }
+    if (hurt.length && this.rand() < RULES.warRepair) return any(hurt)
+    return empty.length && this.rand() < RULES.warTake ? any(empty) : -1
   }
 
   chooseFor(team, now) {
