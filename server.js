@@ -43,13 +43,23 @@ function openRoom(key, id = key) {
 const main = openRoom(ALL)
 
 // Visits and players for each day (India time). No names, addresses or locations are kept.
-const stats = { days: {}, today: '', ids: new Set() }
+// people holds the last day each browser's random code tapped a tile, to count who comes back.
+const stats = { days: {}, today: '', ids: new Set(), people: new Map() }
 function today() {
   const day = new Date(Date.now() + 19800000).toISOString().slice(0, 10)
-  if (stats.today !== day) { stats.today = day; stats.ids.clear() }
+  if (stats.today !== day) { stats.today = day; stats.ids.clear(); const old = dayBefore(day, 60); for (const [id, last] of stats.people) if (last < old) stats.people.delete(id) }
   const d = stats.days[day] ??= { visits: 0, players: 0, battles: 0, most: 0 }
   d.cities ??= {}
   return d
+}
+const dayBefore = (day, n = 1) => new Date(Date.parse(day) - n * 864e5).toISOString().slice(0, 10)
+// Counted at someone's first tap of the day, so a page left open overnight does not look like a return.
+function played(id) {
+  const d = today(), last = stats.people.get(id); if (last === stats.today) return
+  d.tapped = (d.tapped || 0) + 1
+  if (!last) d.fresh = (d.fresh || 0) + 1
+  const y = stats.days[dayBefore(stats.today)]; if (y && last === dayBefore(stats.today)) y.back = (y.back || 0) + 1
+  stats.people.set(id, stats.today)
 }
 // Today's city ranking: tiles taken by real people. Bots never count.
 let ranking = '', rankSent = ''
@@ -118,8 +128,9 @@ function page(html, url, req) {
 }
 const right = key => { const a = createHash('sha256').update(String(key)).digest(), b = createHash('sha256').update(process.env.STATS_KEY).digest(); return timingSafeEqual(a, b) }
 function report() {
-  const rows = Object.entries(stats.days).sort((a, b) => b[0].localeCompare(a[0])).map(([day, d]) => `<tr><td>${day}<td>${d.visits}<td>${d.players}<td>${d.battles}<td>${d.most}`).join('')
-  return `<!doctype html><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Bharat Battle numbers</title><style>body{font:16px system-ui;margin:24px}td,th{padding:6px 14px 6px 0;text-align:right}td:first-child,th:first-child{text-align:left}</style><h1>Bharat Battle numbers</h1><p>${online()} online now</p><table><tr><th>Day<th>Page views<th>Players<th>Battles started<th>Most at once${rows}</table>`
+  today()
+  const rows = Object.entries(stats.days).sort((a, b) => b[0].localeCompare(a[0])).map(([day, d]) => `<tr><td>${day}<td>${d.visits}<td>${d.players}<td>${d.tapped ?? '–'}<td>${d.fresh ?? '–'}<td><b>${day === stats.today ? 'tomorrow' : d.tapped ? `${d.back || 0} (${Math.round((d.back || 0) / d.tapped * 100)}%)` : '–'}</b><td>${d.battles}<td>${d.most}`).join('')
+  return `<!doctype html><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Bharat Battle numbers</title><style>body{font:16px system-ui;margin:24px}td,th{padding:6px 14px 6px 0;text-align:right}td:first-child,th:first-child{text-align:left}</style><h1>Bharat Battle numbers</h1><p>${online()} online now</p><table><tr><th>Day<th>Page views<th>Joined<th>Tapped a tile<th>First time<th>Came back next day<th>Battles started<th>Most at once${rows}</table><p>“Came back next day” is how many of that day’s tappers tapped again the day after. Aim for 20% or more. Days follow India time.</p>`
 }
 const online = () => [...rooms.values()].reduce((n, r) => n + r.game.people().reduce((a, b) => a + b), 0)
 
@@ -251,6 +262,7 @@ wss.on('connection', (ws, req) => {
     const now = Date.now()
     if ((m.t === 'tap' || m.t === 'blast') && ws.player) {
       const g = ws.room.game, why = m.t === 'tap' ? g.tap(ws.player, m.i, now) : g.blast(ws.player, m.i)
+      if (!why && ws.playedOn !== stats.today) { played(ws.id); ws.playedOn = stats.today }
       send(ws, { t: 'me', ...me(g, ws.player, now), why, i: m.i })
     } else if (m.t === 'cheer' && ws.player && CHEERS > m.n && m.n >= 0 && Number.isInteger(m.n)) {
       // One cheer a second for each person, and at most eight a second in a battle.
@@ -363,13 +375,13 @@ async function save() {
   if (saving) return
   saving = true
   try { await mkdir(DATA, { recursive: true }); await writeFile(file + '.new', JSON.stringify(main.game.save())); await rename(file + '.new', file)
-    today(); await writeFile(DATA + '/stats.json.new', JSON.stringify({ days: stats.days, today: stats.today, ids: [...stats.ids] })); await rename(DATA + '/stats.json.new', DATA + '/stats.json') }
+    today(); await writeFile(DATA + '/stats.json.new', JSON.stringify({ days: stats.days, today: stats.today, ids: [...stats.ids], people: [...stats.people] })); await rename(DATA + '/stats.json.new', DATA + '/stats.json') }
   catch (e) { console.error('Could not save the game:', e.message) }
   saving = false
 }
 try { if (!main.game.load(JSON.parse(await readFile(file, 'utf8')))) console.log('The board changed, so a new round starts') }
 catch (e) { if (e.code !== 'ENOENT') console.error('Could not load the saved game:', e.message) }
-try { const s = JSON.parse(await readFile(DATA + '/stats.json', 'utf8')); stats.days = s.days; stats.today = s.today; stats.ids = new Set(s.ids) }
+try { const s = JSON.parse(await readFile(DATA + '/stats.json', 'utf8')); stats.days = s.days; stats.today = s.today; stats.ids = new Set(s.ids); stats.people = new Map(s.people || []) }
 catch (e) { if (e.code !== 'ENOENT') console.error('Could not load the visit counts:', e.message) }
 // The day's numbers also go to the log, in case the host has no lasting disk.
 setInterval(() => console.log('Today', JSON.stringify(today()), 'online now', online()), 3600000)
