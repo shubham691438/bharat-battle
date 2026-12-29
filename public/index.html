@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en-IN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!--link preview-->
+<meta name="theme-color" content="#cfe6f2">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M16 2l12 7v14l-12 7L4 23V9z' fill='%232f6fde'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Mukta:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="shake"><canvas id="map" tabindex="0" aria-label="Live map. Use the arrow keys to move and Enter to tap a tile."></canvas></div>
+
+<aside class="scores" aria-label="Scores">
+  <header><h1>Bharat Battle</h1><p id="clock" class="clock">--:--</p></header>
+  <p id="day" class="day" hidden></p>
+  <div id="tug" class="tug" aria-hidden="true"></div>
+  <ol id="table"></ol>
+  <button id="more" class="more" aria-expanded="false" aria-controls="table" hidden></button>
+  <div id="bar" class="crowd"><p id="crowd"></p><button id="leave">Change battle</button></div>
+</aside>
+
+<div class="zoom"><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="home" aria-label="Go to my city" hidden>⌂</button><button id="sound" aria-label="Sound" aria-pressed="true"></button></div>
+
+<p id="count" class="count" aria-hidden="true" hidden></p>
+<p id="combo" class="combo" aria-hidden="true" hidden></p>
+
+<div id="intro" class="intro" aria-hidden="true" hidden></div>
+
+<p id="news" class="news" role="status" hidden></p>
+
+<section id="dock" class="dock" aria-label="Your energy" hidden>
+  <p id="hint" aria-live="polite"></p>
+  <div class="row"><div id="energy" class="energy" role="img"></div><button id="blast" class="blast" disabled hidden><span id="blast-t">Blast 0/8</span></button></div>
+  <div class="row"><button id="invite" class="main">Invite friends</button><button id="cheer" class="face" aria-label="Send a cheer" aria-expanded="false">😀</button></div>
+  <div id="faces" class="row faces" hidden></div>
+</section>
+
+<section id="join" class="sheet" aria-labelledby="join-h">
+  <div class="top"><h2 id="join-h">Fight for your city</h2><button id="help">How to play</button></div>
+  <p id="join-p" class="plain">Grab land for your city. Most points wins.</p>
+  <div class="modes"><button id="mode-all" aria-pressed="true">All India</button><button id="mode-duel" aria-pressed="false">City vs city</button></div>
+  <div id="duel">
+    <div class="mine"><label class="field">Your city<select id="mine"></select></label><button id="locate">📍 Find me</button></div>
+    <p id="where" class="small" role="status" hidden></p>
+    <p class="vs" id="vs-h"><span id="vs-t">Who’s fighting</span> <span id="where-t" class="small">Tap the map to add or remove</span></p>
+    <div id="chips" class="chips" role="group" aria-labelledby="vs-h"></div>
+    <button id="room-btn" class="wide"></button>
+    <button id="start" class="main wide">Start the battle</button>
+    <div id="live" hidden><h3>People are playing now</h3><div id="live-list"></div></div>
+  </div>
+  <div id="cities" class="cities" hidden></div>
+  <button id="rank" class="line"></button>
+  <p class="small">Each city has defenders run by the computer until people join. The map is a simple drawing for a game, not an official map.</p>
+</section>
+
+<section id="result" class="sheet" aria-labelledby="result-h" hidden>
+  <h2 id="result-h"></h2>
+  <p id="result-p"></p>
+  <ol id="podium" class="podium"></ol>
+  <p id="habit" class="habit" hidden></p>
+  <button id="result-rank" class="line"></button>
+  <button id="again" class="main wide">Play again</button>
+  <div class="row"><button id="share-result">Share the result</button><button id="switch">New battle</button></div>
+  <p id="next" class="small"></p>
+</section>
+
+<dialog id="how" aria-labelledby="how-h">
+  <h2 id="how-h">How to play</h2>
+  <ul>
+    <li><b>Take land.</b> Tap a tile next to your colour. A dot means one tap. A number is how many taps it needs.</li>
+    <li><b>Win medals.</b> All India is one war from Monday to Sunday. Every night at 9pm the top 3 cities get 3, 2 and 1 points (★). The most points on Sunday wins the week.</li>
+    <li><b>Win forts.</b> The castles are worth 20 points. A normal tile is worth 1.</li>
+    <li><b>Watch your energy.</b> Each tap uses one bar, and bars fill again by themselves.</li>
+    <li><b>Use your Blast.</b> Take 8 tiles to fill it, then hit a tile and everything around it.</li>
+    <li><b>Grab gifts.</b> ⚡ fills your energy, 💣 fills your Blast and 🎨 paints the empty tiles nearby.</li>
+    <li><b>Lead your defenders.</b> The computer runs each city’s defenders. When a person joins, they take a defender’s place. In All India, defenders rest while nobody is playing.</li>
+    <li><b>Play with friends.</b> Create a room under City vs city and send the link. Each friend picks their own city.</li>
+    <li><b>Never give up.</b> A city far behind fills energy twice as fast, and so does everyone just before the end. In All India, a city holding more than a tenth of the map fills slower as it grows.</li>
+  </ul>
+  <button class="main wide close">Got it</button>
+</dialog>
+<dialog id="ranks" aria-labelledby="ranks-h">
+  <h2 id="ranks-h">Today’s cities</h2>
+  <p class="small">Tiles taken by real people today. Computer defenders don’t count.</p>
+  <p id="rank-none">No city has scored yet today.</p>
+  <ol id="rank-list" class="rank-list"></ol>
+  <button class="main wide close">Close</button>
+</dialog>
+
+<dialog id="nightly" aria-labelledby="nightly-h">
+  <h2 id="nightly-h"></h2>
+  <p id="nightly-p"></p>
+  <ol id="nightly-list" class="podium"></ol>
+  <button id="nightly-share" class="wide"></button>
+  <button class="main wide close">Keep playing</button>
+</dialog>
+
+<p id="offline" class="offline" role="alert" hidden>Connection lost. Trying again…</p>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
