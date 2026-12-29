@@ -1,0 +1,33 @@
+# Settings for Fly.io. The name becomes your address: https://<name>.fly.dev
+app = "bharat-battle"
+primary_region = "bom" # Mumbai
+
+[env]
+  IP_HEADER = "fly-client-ip"
+
+[mounts]
+  source = "game_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # The live game must stay on, and must run on one machine only.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    soft_limit = 4000
+    hard_limit = 5000
+
+  [[http_service.checks]]
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
