@@ -251,13 +251,15 @@ const canTake = i => B.open[i] && !B.base.has(i) && !ours(i) && tiles[i].near.so
 // Each person and bot is a small marker that walks to the tile they touch. Bots always look and sound like bots.
 const actors = new Map(), lastBy = new Map()
 const whoIs = a => a.bot ? BOTS[a.n % BOTS.length] + ' Bot' : a.name || 'Player'
-const STAY = 6000
+const STAY = 6000, gapTo = (p, q) => Math.hypot(tiles[p].x - tiles[q].x, tiles[p].y - tiles[q].y)
 function onMoves(list) {
   if (!ready || (picking && mode !== 'all')) return
   const now = performance.now()
   for (const [i, num, team, kind, name] of list) {
     const bot = num < 0, n = Math.abs(num); if (me && !bot && n === me.n) continue
-    const old = actors.get(n), a = { n, bot, team, name, kind, i, from: old ? old.i : i, at: now, born: old ? old.born : now }
+    // Until a tile is won, they stand on their own land beside it and lean over to hit it.
+    const old = actors.get(n), stand = kind === 1 ? tiles[i].near.filter(j => owner[j] === team).sort((p, q) => old ? gapTo(p, old.stand) - gapTo(q, old.stand) : 0)[0] ?? i : i
+    const a = { n, bot, team, name, kind, i, stand, from: old ? old.stand : tiles[i].near.find(j => owner[j] === team) ?? i, at: now, born: old ? old.born : now }
     actors.set(n, a); lastBy.set(i, a)
     if (picking) continue
     const color = B.cities[team - 1].color, was = owner[i], big = HEX * view.z > 8
@@ -286,16 +288,16 @@ function people(now) {
   const r = HEX * view.z, p = pads()
   for (const [n, a] of actors) {
     const age = now - a.at; if (age > STAY) { actors.delete(n); dirty = true; continue }
-    const k = calm ? 1 : Math.min(1, age / 260), e = 1 - (1 - k) ** 3, f = tiles[a.from], t = tiles[a.i]
-    let [x, y] = toScreen(f.x + (t.x - f.x) * e, f.y + (t.y - f.y) * e); y -= lift(a.i, r, now)
+    const k = calm ? 1 : Math.min(1, age / 260), e = 1 - (1 - k) ** 3, f = tiles[a.from], t = tiles[a.stand], to = tiles[a.i], lean = calm ? 0 : age > 260 && age < 760 ? Math.sin((age - 260) / 500 * Math.PI) * .6 : 0
+    let [x, y] = toScreen(f.x + (t.x - f.x) * e + (to.x - t.x) * lean, f.y + (t.y - f.y) * e + (to.y - t.y) * lean); y -= lift(a.stand, r, now)
     const mineHit = me && owner[a.i] === me.team && a.team !== me.team, away = x < p.l + 14 || x > wide - p.r - 14 || y < p.t + 24 || y > tall - p.b - 6
     // Off the screen, only real people and attackers are worth pointing at.
     if (away) { if (a.bot && !mineHit || picking) continue; x = Math.max(p.l + 14, Math.min(wide - p.r - 14, x)); y = Math.max(p.t + 34, Math.min(tall - p.b - 10, y)) }
-    const s = Math.max(r < 6 ? 6 : 10, Math.min(17, r * .5)), hop = calm || k < 1 || age > 760 ? 0 : Math.abs(Math.sin((age - 260) / 500 * Math.PI * (a.kind === 1 ? 2 : 1))) * s * .7
-    const cy = y - s * .9 - hop, color = B.cities[a.team - 1].color
+    const s = Math.max(r < 6 ? 6 : 10, Math.min(17, r * .5)), hop = calm || k < 1 || age > 760 || a.kind === 1 ? 0 : Math.abs(Math.sin((age - 260) / 500 * Math.PI)) * s * .7
+    const cy = y - s * .45 - hop, color = B.cities[a.team - 1].color
     top.globalAlpha = Math.min(1, (STAY - age) / 900, (now - a.born) / 150 + .2) * (away ? .8 : 1)
     top.fillStyle = 'rgb(29 43 58 / .28)'; top.beginPath(); top.ellipse(x, y + s * .3, s * .7, s * .26, 0, 0, 7); top.fill()
-    top.fillStyle = color; top.beginPath(); top.moveTo(x - s * .55, cy + s * .7); top.lineTo(x + s * .55, cy + s * .7); top.lineTo(x, cy + s * 1.5); top.fill()
+    top.fillStyle = color; top.beginPath(); top.moveTo(x - s * .55, cy + s * .7); top.lineTo(x + s * .55, cy + s * .7); top.lineTo(x, cy + s * 1.35); top.fill()
     top.fillStyle = '#fff'; top.beginPath(); top.arc(x, cy, s, 0, 7); top.fill(); top.strokeStyle = color; top.lineWidth = Math.max(2, s * .22); top.stroke()
     if (s >= 8) { top.font = `${s * 1.25}px system-ui, sans-serif`; top.textAlign = 'center'; top.textBaseline = 'middle'; top.fillStyle = '#000'; top.fillText(a.bot ? '🤖' : '🙂', x, cy + s * .08) }
     if (!a.bot && state?.king?.n === a.n) { top.font = `${s * 1.3}px system-ui, sans-serif`; top.fillText('👑', x, cy - s * 1.35) }

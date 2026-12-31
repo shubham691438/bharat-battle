@@ -239,21 +239,27 @@ export class Game {
       if (now < b.next) continue
       b.next = now + (this.dayMs ? (.5 + this.rand()) * (this.hot.has(b.team) || this.nowPlaying[b.team - 1] ? RULES.warFightMs : RULES.warBotMs) : (800 + this.rand() * 7000) * RULES.botRest) / this.speed(b.team)
       if (this.refill(b, now).energy < 1) continue
-      const i = this.dayMs ? this.defend(b.team, now) : this.chooseFor(b.team, now)
-      if (i >= 0) this.tap(b, i, now)
+      const i = this.dayMs ? this.defend(b.team, now, b.spot) : this.chooseFor(b.team, now, b.spot)
+      if (i >= 0 && !this.tap(b, i, now)) b.spot = i
     }
   }
 
   // In the war, defenders near a city where people are playing repair, take empty land and attack that city.
   // They never attack a city with nobody playing, so what people win stays won while they are away.
-  defend(team, now) {
+  defend(team, now, spot) {
     const { open, base } = this.board, hurt = [], empty = [], prey = [], near = this.hot.has(team) || this.nowPlaying[team - 1] > 0
     for (let i = 0; i < tiles.length; i++) {
       if (this.owner[i] !== team) continue
       if (!base.has(i) && this.hp[i] < this.holdOf(i)) hurt.push(i)
       for (const j of tiles[i].near) if (open[j] && !base.has(j)) { const o = this.owner[j]; if (!o) empty.push(j); else if (o !== team && this.nowPlaying[o - 1]) prey.push(j) }
     }
-    const any = list => list[Math.floor(this.rand() * list.length)]
+    // A bot works its way along from the tile it touched last, so it does not jump around the map.
+    const any = list => {
+      if (spot === undefined) return list[Math.floor(this.rand() * list.length)]
+      let best = -1, low = Infinity
+      for (const i of list) { const cost = dist(tiles[i], tiles[spot]) + this.rand() * .5; if (cost < low) { low = cost; best = i } }
+      return best
+    }
     if (!near) return hurt.length ? any(hurt) : empty.length && this.rand() < RULES.warSettle ? any(empty) : -1
     // A city's defenders do not attack for it: that is the players' job. More players face more attackers, up to five times.
     const most = Math.min(5, Math.max(...this.nowPlaying)), attack = this.nowPlaying[team - 1] ? 0 : RULES.warAttack * most / this.hot.size
@@ -262,7 +268,7 @@ export class Game {
     return empty.length && this.rand() < RULES.warTake ? any(empty) : -1
   }
 
-  chooseFor(team, now) {
+  chooseFor(team, now, spot) {
     const { open, base, bases, forts } = this.board, edge = new Set(), hurt = []
     for (let i = 0; i < tiles.length; i++) {
       if (this.owner[i] !== team) continue
@@ -270,7 +276,8 @@ export class Game {
       for (const j of tiles[i].near) if (open[j] && this.owner[j] !== team && !base.has(j)) { edge.add(j); front = true }
       if (front && !base.has(i) && this.hp[i] < this.holdOf(i)) hurt.push(i)
     }
-    if (hurt.length && this.rand() < 0.25) return hurt[Math.floor(this.rand() * hurt.length)]
+    const close = spot === undefined ? hurt : hurt.filter(i => dist(tiles[i], tiles[spot]) < 1)
+    if (close.length && this.rand() < 0.25) return close[Math.floor(this.rand() * close.length)]
     if (!edge.size) return -1
     const g = this.goal[team - 1], from = tiles[bases[team - 1]]
     if (now >= g.until || this.owner[g.tile] === team) {
@@ -282,7 +289,7 @@ export class Game {
     let best = -1, low = Infinity
     for (const i of edge) {
       // Open land first, then enemy tiles that are nearly broken.
-      const cost = dist(tiles[i], tiles[g.tile]) * 0.5 + this.hp[i] * 0.5 + (this.owner[i] ? 2 : 0) + this.rand() * 1.6
+      const cost = dist(tiles[i], tiles[g.tile]) * 0.5 + this.hp[i] * 0.5 + (this.owner[i] ? 2 : 0) + this.rand() * 1.6 + (spot === undefined ? 0 : dist(tiles[i], tiles[spot]) * 1.8)
       if (cost < low) { low = cost; best = i }
     }
     return best

@@ -65,3 +65,16 @@ test('whoever lands the final hit on a fort gets full energy and a Blast, and la
   const w = new Game({ dayMs: 864e5, seats: 0, now: 0 }); tiles.forEach((_, k) => { if (!w.owner[k] && k % 9 === 0) w.owner[k] = 1 }); w.award(w.nightAt); const last = w.last
   w.start(w.ends); assert.equal(w.last, last); assert.equal(last.round, 1)
 })
+
+test('bots only touch tiles next to their land, and walk along it instead of jumping about', () => {
+  for (const o of [{ key: 'delhi-vs-patna', roundMs: 180000, seats: 6 }, { dayMs: 864e5, seats: 8 }]) {
+    let seed = 11; const g = new Game({ ...o, now: 0, rand: () => (seed = seed * 16807 % 2147483647) / 2147483647 }), p = g.player('a', 1, 0), tap = g.tap.bind(g), last = new Map(), hops = []; p.online = 1; g.seatBots(0)
+    g.tap = (b, i, now) => {
+      const ok = g.owner[i] === b.team || tiles[i].near.some(j => g.owner[j] === b.team), no = tap(b, i, now)
+      if (!no) { assert.ok(ok, 'a bot reached too far'); if (last.has(b)) { const t = tiles[last.get(b)]; hops.push(Math.hypot(t.x - tiles[i].x, t.y - tiles[i].y) / .454) } last.set(b, i) }
+      return no
+    }
+    for (let now = 0; now < 170000; now += 100) { p.seen = now; g.runBots(now) }
+    hops.sort((a, b) => a - b); assert.ok(hops.length > 50); assert.ok(hops[hops.length >> 1] <= 2, 'usual step ' + hops[hops.length >> 1]); assert.ok(hops.filter(h => h > 4).length / hops.length < .15, 'too many long jumps')
+  }
+})
