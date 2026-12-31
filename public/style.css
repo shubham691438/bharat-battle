@@ -148,7 +148,7 @@ dialog h2 { font-size: 1.6rem } dialog ul { padding-left: 1.1em; margin-top: 10p
 .stars { color: #8a6100; font-size: .85rem; font-weight: 700 } #nightly .wide { margin: 10px 0 0 }
 @media (pointer: coarse) { .zoom #in, .zoom #out { display: none } }
 @media (max-width: 720px) { .more { min-height: 32px; margin-top: 4px } .day { font-size: .8rem } #table:not(.few, .duo) { grid-template-columns: repeat(3, 1fr) } }
-.cities span:empty { display: none } .cities button:has(span:empty)::before { grid-row: 1 }
+.cities span:empty, .cities small:empty { display: none } .cities button:has(span:empty)::before { grid-row: 1 }
 
 /* Who is playing right now: short lines above the energy bar, and the crown. */
 .side { position: fixed; left: 50%; bottom: calc(var(--dock, 150px) + 26px + env(safe-area-inset-bottom)); transform: translateX(-50%); width: min(480px, calc(100vw - 24px)); pointer-events: none; display: grid; gap: 8px }
@@ -162,3 +162,6 @@ body:has(#dock[hidden]) .side { display: none }
 #nick-note.bad { color: #c0322a; font-weight: 600 } .titles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px } .titles button { padding: 0 4px } .titles button[aria-pressed=true] { background: #fff6d6; border-color: var(--ink) }
 .last { background: #fff6d6; border: 1.5px solid #e8cf7a; border-radius: 8px; padding: 7px 12px; font-weight: 600; font-size: .95rem; line-height: 1.35 } #last { margin: 12px 0 0; max-width: none } #last span { display: block }
 .prize { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; text-align: center; gap: 6px; pointer-events: none; animation: gone .3s 2.3s forwards } .prize b { font: 800 clamp(1.7rem, 8vw, 3rem)/1.1 "Baloo 2", system-ui, sans-serif; background: var(--mine); color: #fff; border-radius: 12px; padding: .18em .5em .05em; animation: beat .4s cubic-bezier(.2, 1.6, .5, 1) backwards } .prize span { background: #ffd34d; border-radius: 8px; padding: 4px 12px; font-weight: 700; animation: beat .4s .18s cubic-bezier(.2, 1.6, .5, 1) backwards }
+.cities button::before { grid-row: 1 / 4 } .cities small { font-weight: 700; font-size: .84rem; line-height: 1.3; color: #7a5600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .cities small.none { font-weight: 400; color: var(--soft) } .cities button { min-width: 0 }
+@media (max-width: 720px) { .cities small { font-size: .74rem } .cities small.none { display: none } }
+.cities small i { font-style: normal } @media (max-width: 720px) { .cities small i { display: none } }

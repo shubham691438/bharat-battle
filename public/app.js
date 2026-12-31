@@ -74,7 +74,7 @@ function lay(key) {
     box = tiles.reduce((b, t, i) => B.open[i] ? [Math.min(b[0], t.x), Math.min(b[1], t.y), Math.max(b[2], t.x), Math.max(b[3], t.y)] : b, [9e9, 9e9, -9e9, -9e9])
   }
   owner.fill(0); hp.fill(1); B.bases.forEach((i, n) => { owner[i] = n + 1; hp[i] = 5 })
-  actors.clear(); lastBy.clear(); $('log').replaceChildren(); $('ask').hidden = true
+  kings = []; actors.clear(); lastBy.clear(); $('log').replaceChildren(); $('ask').hidden = true
   fx.length = waves.length = 0; gifts.clear(); soon.clear(); stroke = null; cursor = hover = null; armed = false; leader = 0; streak = 0; state = null; live = ready = false; dirty = true
 }
 const corners = [...Array(6)].map((_, i) => [Math.cos((i * 60 - 30) * Math.PI / 180), Math.sin((i * 60 - 30) * Math.PI / 180)])
@@ -153,7 +153,8 @@ function paint(now) {
   c.font = '700 ' + size + 'px Mukta, sans-serif'; c.lineJoin = 'round'; c.lineWidth = 4; c.strokeStyle = '#fff'; c.fillStyle = '#1d2b3a'
   for (const i of seen) {
     const city = B.cities[B.base.get(i) - 1], text = city ? (r > 24 || B.picked ? city.name : r < 2.6 ? '' : city.tag) : B.fort.has(i) && r > 12 && !(B.picked && B.cities.length > 2) ? B.fort.get(i) + ' fort' : ''
-    if (text) { const y = pos[i][1] + Math.max(r, 9) + size * .7; c.strokeText(text, pos[i][0], y); c.fillText(text, pos[i][0], y) }
+    if (text) { const y = pos[i][1] + Math.max(r, 9) + size * .7; c.strokeText(text, pos[i][0], y); c.fillText(text, pos[i][0], y)
+      const k = city && r > 13 && kings[B.base.get(i) - 1]; if (k) { const line = '👑 ' + (me && k.n === me.n ? 'You' : kn(k)); c.strokeText(line, pos[i][0], y + size * 1.15); c.fillText(line, pos[i][0], y + size * 1.15) } }
   }
 }
 /* The start screen: every city on the map of India. Tap one to add it to the battle. */
@@ -251,6 +252,8 @@ const canTake = i => B.open[i] && !B.base.has(i) && !ours(i) && tiles[i].near.so
 // Each person and bot is a small marker that walks to the tile they touch. Bots always look and sound like bots.
 const actors = new Map(), lastBy = new Map()
 const whoIs = a => a.bot ? BOTS[a.n % BOTS.length] + ' Bot' : a.name || 'Player'
+const kn = k => k.name || 'A player'
+let kings = []
 const STAY = 6000, gapTo = (p, q) => Math.hypot(tiles[p].x - tiles[q].x, tiles[p].y - tiles[q].y)
 function onMoves(list) {
   if (!ready || (picking && mode !== 'all')) return
@@ -284,6 +287,7 @@ function line(text, team, hot) {
   $('log').append(li); while ($('log').children.length > 2) $('log').firstChild.remove()
   setTimeout(() => li.remove(), 4000)
 }
+const isKing = a => state?.king?.n === a.n || kings[a.team - 1]?.n === a.n
 function people(now) {
   const r = HEX * view.z, p = pads()
   for (const [n, a] of actors) {
@@ -300,11 +304,11 @@ function people(now) {
     top.fillStyle = color; top.beginPath(); top.moveTo(x - s * .55, cy + s * .7); top.lineTo(x + s * .55, cy + s * .7); top.lineTo(x, cy + s * 1.35); top.fill()
     top.fillStyle = '#fff'; top.beginPath(); top.arc(x, cy, s, 0, 7); top.fill(); top.strokeStyle = color; top.lineWidth = Math.max(2, s * .22); top.stroke()
     if (s >= 8) { top.font = `${s * 1.25}px system-ui, sans-serif`; top.textAlign = 'center'; top.textBaseline = 'middle'; top.fillStyle = '#000'; top.fillText(a.bot ? '🤖' : '🙂', x, cy + s * .08) }
-    if (!a.bot && state?.king?.n === a.n) { top.font = `${s * 1.3}px system-ui, sans-serif`; top.fillText('👑', x, cy - s * 1.35) }
+    if (!a.bot && isKing(a)) { top.font = `${s * 1.3}px system-ui, sans-serif`; top.fillText('👑', x, cy - s * 1.35) }
     // Bot names show for a moment after a move, so a busy border stays readable.
     if (r > 12 && (!a.bot || age < 1700) || away && !a.bot) {
       const text = whoIs(a); top.font = `700 ${a.bot ? 11 : 13}px Mukta, sans-serif`; top.textBaseline = 'middle'; top.textAlign = 'center'; top.lineJoin = 'round'; top.lineWidth = 4; top.strokeStyle = '#fff'; top.fillStyle = '#1d2b3a'
-      const half = top.measureText(text).width / 2, tx = Math.max(half + 6, Math.min(wide - half - 6, x)), ty = cy - s - (!a.bot && state?.king?.n === a.n ? s * 1.4 : 8)
+      const half = top.measureText(text).width / 2, tx = Math.max(half + 6, Math.min(wide - half - 6, x)), ty = cy - s - (!a.bot && isKing(a) ? s * 1.4 : 8)
       top.strokeText(text, tx, ty); top.fillText(text, tx, ty)
     }
   }
@@ -531,7 +535,7 @@ function showScores() {
   // Cheers need someone to see them.
   $('cheer').hidden = sum(state.people) < 2; if ($('cheer').hidden) $('faces').hidden = true
   $('crowd').textContent = me && sum(state.people) === 1 ? `You lead ${B.cities[me.team - 1].name}’s defenders. Invite a friend!` : sum(state.people) ? `${plural(sum(state.people), 'person', 'people')} playing` : 'No one is playing yet. Be the first!'
-  if (!B.picked) B.cities.forEach((t, n) => { $('cities').children[n].lastChild.textContent = state.people[n] ? `${plural(state.people[n], 'person', 'people')} playing` : `${nth(placeOf(state.scores[n]))}, ${plural(state.scores[n], 'point', 'points')}` }); showFeed()
+  if (!B.picked) B.cities.forEach((t, n) => { $('cities').children[n].querySelector('span').textContent = state.people[n] ? `${plural(state.people[n], 'person', 'people')} playing` : `${nth(placeOf(state.scores[n]))}, ${plural(state.scores[n], 'point', 'points')}` }); showFeed()
   const over = state.winner !== null && me
   if (over) {
     const [yes, all] = state.ready || [0, 1]
@@ -568,7 +572,7 @@ function showNight() {
   $('nightly-h').textContent = medal ? `${medal[0]} ${medal[1]} for ${mine().name}!` : `${first} day ${last.day}`
   $('nightly-p').textContent = medal ? `Day ${last.day} is over, and ${mine().name} earned ${plural(RULES.medals[own[1] - 1], 'point', 'points')} for the week.` : `${mine().name} missed the medals on day ${last.day}. The next three medals are ${when()}.`
   $('nightly-list').innerHTML = last.medals.map(([v, place, n]) => `<li value="${place}" class="${v === mine().id ? 'mine' : ''}">${MEDALS[place - 1][0]} ${CITIES.get(v).name}, ${n} points</li>`).join('')
-  const k = last.king; $('nightly-king').hidden = !k; if (k) $('nightly-king').textContent = `👑 ${k.name} from ${B.cities[k.team - 1].name} was ${TITLES[k.title]} of India, with ${plural(k.won, 'tile', 'tiles')}. The crown is free again.`
+  const k = last.king; $('nightly-king').hidden = !k; if (k) $('nightly-king').textContent = `👑 ${kn(k)} from ${B.cities[k.team - 1].name} was ${TITLES[k.title]} of India, with ${plural(k.won, 'tile', 'tiles')}. The crown is free again.`
   $('nightly-share').textContent = 'Tell your friends'
   if (!$('nightly').open) $('nightly').showModal()
   if (medal) { play('win'); buzz([40, 60, 40, 60, 120]); confetti() } else play('lose')
@@ -619,21 +623,21 @@ for (const d of document.querySelectorAll('dialog')) d.onclick = e => { if (e.ta
 $('again').onclick = () => { again = true; play('go'); talk({ t: 'again' }); $('again').disabled = true; $('again').textContent = 'Starting…' }
 
 /* ---------- The crown ---------- */
-// The real person with a nickname who takes the most tiles is crowned. The name is kept in this browser and sent when you play.
+// The real person who takes the most tiles is crowned, in each city and overall. A nickname is optional. The name is kept in this browser and sent when you play.
 let nick = store.get('bb-nick') || '', title = +store.get('bb-title') || 0, askedFor = ''
 const realm = () => B.picked ? 'this battle' : 'India'
 const crowned = k => `${TITLES[k.title]} of ${realm()}`
 const others_ = m => m.people.reduce((a, b) => a + b, 0) - 1
 function showKing() {
   const k = state?.king, own = k && me && k.n === me.n
-  $('king').textContent = own ? `👑 You, ${plural(k.won, 'tile', 'tiles')}` : k ? `👑 ${k.name}, ${plural(k.won, 'tile', 'tiles')}` : '👑 Crown is free'
-  $('king').setAttribute('aria-label', k ? `${own ? 'You are' : k.name + ' is'} ${crowned(k)} with ${plural(k.won, 'tile', 'tiles')}` : 'No one wears the crown yet'); $('king').disabled = !me
-  $('result-king').hidden = !k; if (k) $('result-king').textContent = own ? `👑 You are ${crowned(k)}!` : `👑 ${k.name} from ${B.cities[k.team - 1].name} is ${crowned(k)}, with ${plural(k.won, 'tile', 'tiles')}.`
+  $('king').textContent = k ? `👑 ${own ? 'You' : kn(k)}, ${B.cities.length > 3 ? k.won : plural(k.won, 'tile', 'tiles')}` : '👑 Crown is free'
+  $('king').setAttribute('aria-label', k ? `${own ? 'You are' : kn(k) + ' is'} ${crowned(k)} with ${plural(k.won, 'tile', 'tiles')}` : 'No one wears the crown yet'); $('king').disabled = !me
+  $('result-king').hidden = !k; if (k) $('result-king').textContent = own ? `👑 You are ${crowned(k)}!` : `👑 ${kn(k)} from ${B.cities[k.team - 1].name} is ${crowned(k)}, with ${plural(k.won, 'tile', 'tiles')}.`
   // Ask once for each round or day: when another real person is here, or when the crown is already within reach.
-  const round = B.key + state.round + '-' + (state.war?.day || ''), best = me && me.won >= RULES.kingAt && me.won > (k?.won || 0), company = others_(state) > 0
+  const round = B.key + state.round + '-' + (state.war?.day || ''), best = me && kings[me.team - 1]?.n === me.n, company = others_(state) > 0
   if (me && !me.name && !nick && state.winner === null && askedFor !== round && (best || (company && me.won >= 3)) && !$('throne').open) {
     askedFor = round; $('ask').hidden = false; play('ready')
-    $('ask-p').textContent = best ? `👑 You’ve taken the most tiles! Add a name to be crowned.` : `🙂 ${plural(others_(state), 'real player is', 'real players are')} here with you. Want to fight for the crown?`
+    $('ask-p').textContent = best ? `👑 You rule ${mine().name}! Add your name so everyone can see it.` : `🙂 ${plural(others_(state), 'real player is', 'real players are')} here with you. Want to fight for the crown?`
   }
 }
 // Someone has taken a fort. The person who landed the final hit gets the prize, and everyone hears who it was.
@@ -656,25 +660,38 @@ function showLast() {
   const last = state?.war?.last; $('last').hidden = !(picking && mode === 'all' && last); if ($('last').hidden) return
   const at = p => last.medals.filter(m => m[1] === p).map(m => m[0]), k = last.king, rows = [`🥇 ${names(at(1))} won the last day${last.day ? ` (day ${last.day})` : ''}`]
   const rest = [2, 3].filter(p => at(p).length).map(p => `${MEDALS[p - 1][0]} ${names(at(p))}`).join('  '); if (rest) rows.push(rest)
-  if (k) rows.push(`👑 ${TITLES[k.title]} of India: ${k.name}, ${B.cities[k.team - 1].name}`)
+  if (k) rows.push(`👑 ${TITLES[k.title]} of India: ${kn(k)}, ${B.cities[k.team - 1].name}`)
   $('last').replaceChildren(...rows.map(text => { const s = document.createElement('span'); s.textContent = text; return s }))
 }
 function newKing(was, k) {
   if (!me || !k || was?.n === k.n) return
   if (k.n === me.n) { news(`👑 You are ${crowned(k)}! Stay ahead to keep it.`, 6000); play('win'); buzz([40, 60, 120]); confetti() }
-  else if (was?.n === me.n) { news(`👑 ${k.name} took your crown with ${plural(k.won, 'tile', 'tiles')}. Win it back!`, 6000); play('lost') }
-  else { news(`👑 ${k.name} from ${B.cities[k.team - 1].name} is ${crowned(k)}!`); play('ready') }
+  else if (was?.n === me.n) { news(`👑 ${kn(k)} took your crown with ${plural(k.won, 'tile', 'tiles')}. Win it back!`, 6000); play('lost') }
+  else { news(`👑 ${kn(k)} from ${B.cities[k.team - 1].name} is ${crowned(k)}!`); play('ready') }
+}
+// The king of each city: on the city cards, and under the city's name on the map.
+function onKings(m) {
+  if (m.room !== B.key || (picking && mode !== 'all')) return
+  const was = kings; kings = m.list; dirty = true
+  if (!B.picked) kings.forEach((k, n) => { const el = $('cities').children[n].querySelector('small'); el.textContent = k ? `👑 ${kn(k)}, ${k.won}` : '👑 No king yet'; if (k) { const i = document.createElement('i'); i.textContent = k.won === 1 ? ' tile' : ' tiles'; el.append(i) } el.className = k ? '' : 'none' })
+  if (me && was.length && state) {
+    const a = was[me.team - 1], b = kings[me.team - 1]
+    // News about the whole battle's crown is bigger, so it goes first.
+    if (b && b.n !== a?.n && state.king?.n !== b.n) { if (b.n === me.n) { news(`👑 You are ${TITLES[b.title]} of ${mine().name}!`, 6000); play('win'); confetti() } else news(a?.n === me.n ? `👑 ${kn(b)} is ${TITLES[b.title]} of ${mine().name} now. Win it back!` : `👑 ${kn(b)} is ${TITLES[b.title]} of ${mine().name}!`) }
+  }
+  if (state) showKing()
 }
 function showTitles() { $('titles').innerHTML = TITLES.map((t, n) => `<button data-n="${n}" aria-pressed="${n === title}">${t}</button>`).join('') }
 $('titles').onclick = e => { const n = e.target.closest('button')?.dataset.n; if (n !== undefined) { title = +n; showTitles(); $('titles').children[n].focus() } }
 const NOTE = 'Everyone in the battle sees it, so a nickname is best.'
 function openThrone() {
   if (!me || !state) return
-  const k = state.king, own = k?.n === me.n, need = Math.max(RULES.kingAt, (k?.won || 0) + 1) - me.won
+  const k = state.king, own = k?.n === me.n, need = Math.max(RULES.kingAt, (k?.won || 0) + 1) - me.won, c = kings[me.team - 1], cityNeed = Math.max(RULES.kingAt, (c?.won || 0) + 1) - me.won
   $('ask').hidden = true
-  $('throne-h').textContent = own ? `You are ${crowned(k)}` : 'Wear the crown'
+  $('throne-h').textContent = own ? `You are ${crowned(k)}` : c?.n === me.n ? `You are ${TITLES[c.title]} of ${mine().name}` : 'Wear the crown'
   $('throne-p').textContent = own ? `You have taken ${plural(me.won, 'tile', 'tiles')}. Stay ahead of the other real players to keep the crown.`
-    : `${k ? `${k.name} has it with ${plural(k.won, 'tile', 'tiles')}. ` : 'No one has it yet. '}${need > 0 ? `Take ${plural(need, 'more tile', 'more tiles')} to be crowned.` : 'You’ve taken enough. Add your name and it’s yours!'} Only real people can win it.`
+    : k && c?.n === k.n && c.n !== me.n ? `${kn(k)} rules both ${mine().name} and ${realm()} with ${plural(k.won, 'tile', 'tiles')}. Take ${plural(Math.max(1, need), 'more tile', 'more tiles')} to win both crowns. Bots can’t win one.`
+    : `${c?.n === me.n ? '' : `${c ? `${kn(c)} rules ${mine().name} with ${plural(c.won, 'tile', 'tiles')}.` : `${mine().name} has no king yet.`} Take ${plural(Math.max(1, cityNeed), 'more tile', 'more tiles')} to rule it. `}${k ? `${kn(k)} from ${B.cities[k.team - 1].name} rules ${realm()} with ${plural(k.won, 'tile', 'tiles')}. ` : ''}${c?.n === me.n || k ? `Take ${plural(Math.max(1, need), 'more tile', 'more tiles')} to rule ${realm()}. ` : ''}Bots can’t win a crown.`
   $('nick').value = me.name || nick; $('nick-note').textContent = NOTE; $('nick-note').className = 'small'; $('nick-save').disabled = false
   $('nick-close').textContent = me.name ? 'Remove my name' : 'Play without a name'; showTitles(); $('throne').showModal(); if (!me.name) $('nick').focus()
 }
@@ -686,7 +703,7 @@ function badNick(text) { $('nick-note').textContent = text; $('nick-note').class
 function onName(m) {
   if (m.why) { if ($('throne').open) badNick(m.why === 'slow' ? 'One moment, then try again.' : 'Please pick another name: 2 to 16 letters, with no links or phone numbers.'); else { nick = ''; store.set('bb-nick', '') } return }
   nick = m.name; title = m.title; store.set('bb-nick', nick); store.set('bb-title', title)
-  if ($('throne').open) { $('throne').close(); if (nick) hint(`Welcome, ${nick}! Take the most tiles to wear the crown.`, 5000) }
+  if ($('throne').open) { $('throne').close(); if (nick) hint(`Welcome, ${nick}! Everyone can see your name now.`, 5000) }
 }
 $('king').onclick = $('ask-yes').onclick = openThrone
 $('ask-no').onclick = () => { $('ask').hidden = true }
@@ -701,7 +718,7 @@ $('mine').innerHTML = options
 let touched = !!invite || !!store.get('bb-city')
 let picks = [store.get('bb-city') || 'jamshedpur', ...(store.get('bb-rivals') || 'varanasi').split(',')].filter((v, i, a) => CITIES.has(v) && a.indexOf(v) === i).slice(0, MAX_CITIES)
 if (picks.length < 2) picks = ['jamshedpur', 'varanasi']
-$('cities').innerHTML = makeBoard(ALL).cities.map(t => `<button data-team="${t.id}" style="--c:${t.color}">${t.name}<span></span></button>`).join('')
+$('cities').innerHTML = makeBoard(ALL).cities.map(t => `<button data-team="${t.id}" style="--c:${t.color}">${t.name}<span></span><small></small></button>`).join('')
 let mode = roomCode ? 'room' : invite && invite.room !== ALL ? 'duel' : 'all' // All India is what everyone sees first.
 let allInvite = null
 function names(ids) { const a = ids.map(v => CITIES.get(v).name); return a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a.at(-1) : a[0] }
@@ -926,6 +943,7 @@ function connect() {
     else if (m.t === 'rank') { ranks = m.list.filter(r => CITIES.has(r[0])); showRank() }
     else if (m.t === 'moves') onMoves(m.list)
     else if (m.t === 'fort') onFort(m)
+    else if (m.t === 'kings') onKings(m)
     else if (m.t === 'name') onName(m)
     else if (m.t === 'gift') {
       gifts.delete(m.i); if (picking && mode !== 'all') return
@@ -945,6 +963,8 @@ function connect() {
       const boosted = me && m.boost[me.team - 1]
       if (boosted && !state?.boost[me.team - 1]) { play('ready'); news('Comeback boost! Your energy fills twice as fast.') }
       if (me && m.rush && !state?.rush) { play('ready'); news(m.war ? 'Last hour before the medals! Everyone’s energy fills faster.' : 'Final 45 seconds! Everyone’s energy fills faster.') }
+      const bots = m => m.bots.reduce((a, b) => a + b, 0)
+      if (me && was && was.round === m.round && !bots(m) !== !bots(was)) news(bots(m) ? '🤖 You’re the only one here, so the bots are back.' : '🙂 Real players only! The bots have left.', 6000)
       if (isBig()) tip('big', `${mine().name} is huge now, so its energy fills slower. Smaller cities can catch up.`)
       if (me && [...B.fort.keys()].some(canTake)) tip('fort', `The castle is a fort. Land the final hit for ${RULES.fortPoints} points, full energy and a Blast.`)
       $('energy').classList.toggle('boost', !!boosted || !!m.rush)

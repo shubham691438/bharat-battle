@@ -228,6 +228,7 @@ function begin(p) {
   const ids = partyCities(p), old = p.room
   if (old) { for (const ws of [...old.sockets]) leave(ws); rooms.delete(old.id) }
   const room = p.room = openRoom(battleKey(...ids), 'room:' + p.code); room.party = p; today().battles++
+  room.game.botCities = new Set(p.extra.map(c => room.game.board.cities.findIndex(v => v.id === c) + 1))
   for (const ws of p.members) if (ids.includes(ws.city)) seat(ws, room, ws.city)
   tell(p)
 }
@@ -247,7 +248,9 @@ function seat(ws, room, city) {
 function enter(ws, room) {
   if (ws.room !== room) { leave(ws); ws.room = room; room.sockets.add(ws) }
 }
-function show(ws, now) { ws.send(status(ws.room, now)); ws.send(whole(ws.room.game)) }
+// The king of each city, sent when someone arrives and whenever it changes.
+const kingsOf = r => JSON.stringify({ t: 'kings', room: r.key, list: r.game.kings() })
+function show(ws, now) { ws.send(status(ws.room, now)); ws.send(kingsOf(ws.room)); ws.send(whole(ws.room.game)) }
 
 // Battles with real people in them, busiest first, for the start screen.
 const count = r => r.game.people().reduce((a, b) => a + b)
@@ -389,6 +392,7 @@ setInterval(() => {
     const changed = g.balance(now)
     if (changed.length) for (const ws of room.sockets) if (ws.player && changed.includes(ws.player.team)) send(ws, { t: 'me', ...me(g, ws.player, now) })
     toRoom(room, status(room, now))
+    const kings = kingsOf(room); if (kings !== room.kings) { room.kings = kings; toRoom(room, kings) }
   }
 }, 1000)
 

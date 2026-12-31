@@ -8,13 +8,15 @@ import WebSocket from 'ws'
 import { Game } from '../game.js'
 import { RULES, makeBoard, tiles } from '../public/world.js'
 
-test('the crown goes to the named person with the most tiles, never to a bot, and has to be passed, not matched', () => {
+test('the crown goes to the person with the most tiles, never to a bot, and has to be passed, not matched', () => {
   const g = new Game({ roundMs: 60000, seats: 3, now: 0 }), a = g.player('a', 1, 0), b = g.player('b', 2, 0)
-  g.seatBots(0); g.bots[0][0].won = 99; a.won = RULES.kingAt
-  assert.equal(g.king(), null, 'no name, no crown'); a.name = 'Asha'; assert.equal(g.king(), a)
+  g.seatBots(0); g.bots[0][0].won = 99; a.won = RULES.kingAt - 1
+  assert.equal(g.king(), null, 'too few tiles'); a.won++; assert.equal(g.king(), a, 'a name is optional'); a.name = 'Asha'
   b.name = 'Bala'; b.won = a.won; assert.equal(g.king(), a); b.won++; assert.equal(g.king(), b)
+  const c = g.player('c2', 2, 0); c.won = b.won; let k = g.kings(); assert.equal(k[0].name, 'Asha'); assert.equal(k[1].n, b.n); assert.equal(k[2], null)
+  c.won++; assert.equal(g.kings()[1].n, c.n, 'each city has its own king'); c.won = 0; g.kings()
   const h = new Game({ roundMs: 60000, seats: 3, now: 0 }); assert.ok(h.load(JSON.parse(JSON.stringify(g.save())))); assert.equal(h.king().name, 'Bala'); assert.ok(h.player('c', 1, 0).n > b.n)
-  g.start(1); assert.equal(g.king(), null, 'a new round has no king')
+  g.start(1); assert.equal(g.king(), null, 'a new round has no king'); assert.ok(g.kings().every(x => !x))
 })
 
 test('the war remembers who wore the crown at 9pm, then frees it', () => {
@@ -34,7 +36,9 @@ test('people see who moved, bots are marked, and bad nicknames are refused', asy
       const m = JSON.parse(d); if (m.t === 'moves') p.moves.push(...m.list); else if (m.t === 'name') p.names.push(m); else p[m.t] = m })
     await new Promise(r => p.ws.once('open', r)); p.say({ t: 'join', id, room: key, team }); return p
   }
-  const a = await person('person-aaaa-1', 'delhi'), b = await person('person-bbbb-2', 'patna'); await wait(200)
+  const a = await person('person-aaaa-1', 'delhi'); for (let k = 0; k < 80 && !a.moves.length; k++) await wait(50)
+  assert.ok(a.moves.length && a.moves.every(m => m[1] < 0 && !m[4]), 'bots play with one person, and are marked as bots')
+  const b = await person('person-bbbb-2', 'patna'); await wait(1300); b.moves.length = 0
   for (const name of ['x', 'http://a.co', '9876543210', 'F.u.c.k', 'fu ck', 'Sh1t', '<b>hi</b>', 'a'.repeat(17), null, {}, 'Chai Bot']) a.say({ t: 'name', name }); await wait(250)
   assert.equal(a.names.length, 11); assert.ok(a.names.every(n => n.why === 'bad'), JSON.stringify(a.names))
   a.say({ t: 'name', name: ' आशा  Gandhi ', title: 1 }); await wait(150); assert.deepEqual(a.names.at(-1), { t: 'name', name: 'आशा Gandhi', title: 1 })
@@ -43,7 +47,7 @@ test('people see who moved, bots are marked, and bad nicknames are refused', asy
   await wait(1200)
   assert.equal(b.status.king.name, 'आशा Gandhi'); assert.equal(b.status.king.title, 1)
   assert.ok(b.moves.some(m => m[1] === a.me.n && m[3] === 2 && m[4] === 'आशा Gandhi'), 'the other person sees the move')
-  assert.ok(b.moves.some(m => m[1] < 0 && !m[4]), 'bots are marked as bots')
+  assert.ok(b.moves.every(m => m[1] > 0), 'no bots while two people play'); assert.ok(b.kings.list.some(k => k?.name === 'आशा Gandhi'), 'the king of the city is sent')
   assert.ok(!JSON.stringify([b.moves, b.status]).includes('person-aaaa'), 'private codes are never shared')
   a.ws.close(); b.ws.close()
 })
@@ -76,5 +80,16 @@ test('bots only touch tiles next to their land, and walk along it instead of jum
     }
     for (let now = 0; now < 170000; now += 100) { p.seen = now; g.runBots(now) }
     hops.sort((a, b) => a - b); assert.ok(hops.length > 50); assert.ok(hops[hops.length >> 1] <= 2, 'usual step ' + hops[hops.length >> 1]); assert.ok(hops.filter(h => h > 4).length / hops.length < .15, 'too many long jumps')
+  }
+})
+
+test('bots play with one person, leave when two are playing, and come back', () => {
+  for (const o of [{ key: 'delhi-vs-patna', roundMs: 180000, seats: 6 }, { dayMs: 864e5, seats: 8 }]) {
+    const g = new Game({ ...o, now: 0 }), n = () => g.bots.flat().length, a = g.player('a', 1, 0), b = g.player('b', 2, 0)
+    a.online = 1; g.seatBots(0); assert.equal(n(), g.board.cities.length * o.seats - 1)
+    b.online = 1; g.seatBots(0); assert.equal(n(), 0); g.runBots(100)
+    a.seen = 400000; g.seatBots(400000); assert.ok(n() > 0, 'someone who left the page open does not keep the bots away')
+    b.seen = 400000; g.seatBots(400000); assert.equal(n(), 0); b.online = 0; g.seatBots(400000); assert.ok(n() > 0)
+    b.online = 1; g.botCities = new Set([2]); g.seatBots(400000); assert.equal(g.bots[0].length, 0); assert.ok(g.bots[1].length > 0, 'a city given to the computer keeps its bots')
   }
 })

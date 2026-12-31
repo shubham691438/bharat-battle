@@ -9,7 +9,7 @@ export class Game {
     this.refillMs = dayMs ? RULES.warRefillMs : this.board.picked ? RULES.duelRefillMs : RULES.refillMs
     this.players = new Map()
     // Every player and bot has a number, so the screen can show who made each move. moves waits here until the server sends it.
-    this.nextN = 1; this.crown = 0; this.moves = []; this.falls = []
+    this.nextN = 1; this.crown = 0; this.crowns = []; this.moves = []; this.falls = []
     this.bots = this.board.cities.map(() => [])
     this.goal = this.board.cities.map(() => ({ tile: 0, until: 0 }))
     this.start(now)
@@ -23,7 +23,7 @@ export class Game {
     this.round++
     this.ends = this.dayMs ? this.nightAfter(now, true) : now + this.roundMs
     if (this.dayMs) { this.nightAt = this.nightAfter(now); this.season = this.board.cities.map(() => 0); this.night = (this.night || 0) + 1; this.last ??= null }
-    this.winner = null; this.rush = false; this.crown = 0
+    this.winner = null; this.rush = false; this.crown = 0; this.crowns = []
     this.boost = this.board.cities.map(() => false); this.slow = this.board.cities.map(() => 1)
     this.owner = new Uint8Array(tiles.length)
     this.hp = new Uint8Array(tiles.length).fill(1)
@@ -56,7 +56,7 @@ export class Game {
     this.last = medals.length ? { n: this.night, round: this.round, day: this.day(), medals: medals.sort((a, b) => a[1] - b[1]), king: this.kingCard() } : null
     this.night++; this.nightAt = this.nightAfter(now)
     // The day's own counts start again, the crown is free, and people may change city.
-    this.crown = 0
+    this.crown = 0; this.crowns = []
     for (const p of [...this.players.values(), ...this.bots.flat()]) Object.assign(p, { taps: 0, won: 0, counted: 0 })
   }
 
@@ -112,13 +112,20 @@ export class Game {
   // Remembers who touched a tile: 0 made it stronger, 1 hit it, 2 took it, 3 used a Blast.
   note(p, i, kind) { if (this.moves.length < 200) this.moves.push({ p, i, kind }) }
 
-  // The real person with a name who has taken the most tiles wears the crown. Bots never can.
+  // The real person who has taken the most tiles wears the crown, with or without a nickname. Bots never can.
   // Someone has to pass the king, not just draw level.
   king() {
     let best = null
-    for (const p of this.players.values()) if (p.name && p.won >= RULES.kingAt && (!best || p.won > best.won || (p.won === best.won && p.n === this.crown))) best = p
+    for (const p of this.players.values()) if (p.won >= RULES.kingAt && (!best || p.won > best.won || (p.won === best.won && p.n === this.crown))) best = p
     this.crown = best ? best.n : 0
     return best
+  }
+  // Every city has its own king too, by the same rule among the people playing for it.
+  kings() {
+    const best = this.board.cities.map(() => null)
+    for (const p of this.players.values()) { const t = p.team - 1, b = best[t]; if (p.won >= RULES.kingAt && (!b || p.won > b.won || (p.won === b.won && p.n === this.crowns[t]))) best[t] = p }
+    this.crowns = best.map(p => p ? p.n : 0)
+    return best.map(p => p && { n: p.n, name: p.name, title: p.title || 0, won: p.won })
   }
   kingCard() { const k = this.king(); return k && { n: k.n, name: k.name, title: k.title || 0, team: k.team, won: k.won } }
 
@@ -198,10 +205,12 @@ export class Game {
     return c
   }
 
-  // Bots fill the seats people have not taken yet, and follow exactly the same rules.
+  // Bots keep one person company, and follow exactly the same rules. They leave when two people are playing, and come back when one is left.
+  // Someone who has not tapped for five minutes does not count. Cities a host gave to the computer (botCities) keep their bots.
   seatBots(now) {
+    const together = this.awake(now).reduce((a, b) => a + b, 0) >= RULES.botsLeaveAt
     this.people().forEach((n, t) => {
-      const want = Math.max(0, this.seats - n), b = this.bots[t]
+      const want = together && !this.botCities?.has(t + 1) ? 0 : Math.max(0, this.seats - n), b = this.bots[t]
       while (b.length > want) b.pop()
       while (b.length < want) b.push({ bot: true, n: this.nextN++, team: t + 1, energy: Math.floor(this.rand() * RULES.energy), at: now, next: now + this.rand() * 4000, taps: 0, won: 0 })
     })
@@ -303,7 +312,7 @@ export class Game {
 
   save() {
     return { board: this.board.sign, round: this.round, ends: this.ends, winner: this.winner, owner: [...this.owner], hp: [...this.hp],
-      ...(this.dayMs && { dayMs: this.dayMs, season: this.season, night: this.night, nightAt: this.nightAt, last: this.last }), crown: this.crown,
+      ...(this.dayMs && { dayMs: this.dayMs, season: this.season, night: this.night, nightAt: this.nightAt, last: this.last }), crown: this.crown, crowns: this.crowns,
       players: [...this.players].map(([id, { online, ...p }]) => [id, p]) }
   }
   load(s) {
@@ -311,7 +320,7 @@ export class Game {
     if (this.dayMs) Object.assign(this, { season: s.season, night: s.night, nightAt: s.nightAt, last: s.last })
     Object.assign(this, { round: s.round, ends: s.ends, winner: s.winner, owner: Uint8Array.from(s.owner), hp: Uint8Array.from(s.hp) })
     this.players = new Map(s.players.map(([id, p]) => [id, { ...p, n: p.n || this.nextN++, online: 0 }]))
-    this.nextN = Math.max(this.nextN, ...[...this.players.values()].map(p => p.n + 1)); this.crown = s.crown || 0
+    this.nextN = Math.max(this.nextN, ...[...this.players.values()].map(p => p.n + 1)); this.crown = s.crown || 0; this.crowns = s.crowns || []
     return true
   }
 }
