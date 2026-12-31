@@ -9,7 +9,7 @@ import WebSocket from 'ws'
 const PORT = 3977, dir = mkdtempSync(join(tmpdir(), 'bb-room-')), wait = ms => new Promise(r => setTimeout(r, ms))
 let server
 test.before(async () => {
-  server = spawn(process.execPath, ['server.js'], { cwd: new URL('..', import.meta.url).pathname, env: { ...process.env, PORT, DATA_DIR: dir, DUEL_MINUTES: '0.05' } })
+  server = spawn(process.execPath, ['server.js'], { cwd: new URL('..', import.meta.url), env: { ...process.env, PORT, DATA_DIR: dir, DUEL_MINUTES: '0.05' } })
   await new Promise(r => server.stdout.once('data', r))
 })
 test.after(() => { server.kill('SIGKILL'); rmSync(dir, { recursive: true, force: true }) })

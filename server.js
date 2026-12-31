@@ -3,13 +3,14 @@ import { chownSync, mkdirSync } from 'node:fs'
 import { readFile, writeFile, rename, mkdir, stat } from 'node:fs/promises'
 import { gzipSync } from 'node:zlib'
 import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { Game } from './game.js'
 import { ALL, CITIES, CHEERS as FACES, MAX_CITIES, battleKey, citiesIn } from './public/world.js'
 
 const num = (v, d) => v === undefined || v === '' || Number.isNaN(+v) ? d : +v
 const PORT = num(process.env.PORT, 3040)
-const DATA = process.env.DATA_DIR || new URL('./data', import.meta.url).pathname
+const DATA = process.env.DATA_DIR || fileURLToPath(new URL('./data', import.meta.url))
 // Hosts attach disks that belong to the admin user. Take over the folder, then drop to an ordinary user before going online.
 if (process.env.RUN_AS && process.getuid?.() === 0) {
   const id = +process.env.RUN_AS
