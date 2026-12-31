@@ -8,6 +8,8 @@ export class Game {
     // Short matches fill energy faster, so there is less waiting.
     this.refillMs = dayMs ? RULES.warRefillMs : this.board.picked ? RULES.duelRefillMs : RULES.refillMs
     this.players = new Map()
+    // Every player and bot has a number, so the screen can show who made each move. moves waits here until the server sends it.
+    this.nextN = 1; this.crown = 0; this.moves = []; this.falls = []
     this.bots = this.board.cities.map(() => [])
     this.goal = this.board.cities.map(() => ({ tile: 0, until: 0 }))
     this.start(now)
@@ -20,8 +22,8 @@ export class Game {
     const { forts, bases, open } = this.board
     this.round++
     this.ends = this.dayMs ? this.nightAfter(now, true) : now + this.roundMs
-    if (this.dayMs) { this.nightAt = this.nightAfter(now); this.season = this.board.cities.map(() => 0); this.night = (this.night || 0) + 1; this.last = null }
-    this.winner = null; this.rush = false
+    if (this.dayMs) { this.nightAt = this.nightAfter(now); this.season = this.board.cities.map(() => 0); this.night = (this.night || 0) + 1; this.last ??= null }
+    this.winner = null; this.rush = false; this.crown = 0
     this.boost = this.board.cities.map(() => false); this.slow = this.board.cities.map(() => 1)
     this.owner = new Uint8Array(tiles.length)
     this.hp = new Uint8Array(tiles.length).fill(1)
@@ -51,16 +53,17 @@ export class Game {
     const s = this.scores(), medals = []
     // A city that has not grown since the start wins nothing.
     s.forEach((n, t) => { const place = 1 + s.filter(v => v > n).length; if (place <= 3 && n > this.home[t]) { this.season[t] += RULES.medals[place - 1]; medals.push([this.board.cities[t].id, place, n]) } })
-    this.last = medals.length ? { n: this.night, day: this.day(), medals: medals.sort((a, b) => a[1] - b[1]) } : null
+    this.last = medals.length ? { n: this.night, round: this.round, day: this.day(), medals: medals.sort((a, b) => a[1] - b[1]), king: this.kingCard() } : null
     this.night++; this.nightAt = this.nightAfter(now)
-    // The day's own counts start again, and people may change city.
+    // The day's own counts start again, the crown is free, and people may change city.
+    this.crown = 0
     for (const p of [...this.players.values(), ...this.bots.flat()]) Object.assign(p, { taps: 0, won: 0, counted: 0 })
   }
 
   player(id, team, now) {
     let p = this.players.get(id)
     // A city is for the whole round (or the whole day, in the war), so nobody can swap to the winning side.
-    if (!p) this.players.set(id, p = { team, energy: RULES.energy, at: now, taps: 0, won: 0, charge: 0, round: this.round, night: this.night, online: 0 })
+    if (!p) this.players.set(id, p = { n: this.nextN++, team, energy: RULES.energy, at: now, taps: 0, won: 0, charge: 0, round: this.round, night: this.night, online: 0 })
     else if (p.round !== this.round || p.night !== this.night) Object.assign(p, { team, round: this.round, night: this.night })
     p.seen = now
     return p
@@ -89,23 +92,41 @@ export class Game {
     this.refill(p, now)
     if (p.energy < 1) return 'tired'
     p.energy--; p.taps++
-    if (this.owner[i] === p.team) { this.hp[i]++; this.changed.add(i) } else this.hit(p, i, 1)
+    if (this.owner[i] === p.team) { this.hp[i]++; this.changed.add(i); this.note(p, i, 0) } else { this.hit(p, i, 1); this.note(p, i, this.owner[i] === p.team ? 2 : 1) }
     return null
   }
 
   // Taking 8 tiles charges a Blast: it hits a tile and everything around it that isn't yours.
   blast(p, i) {
-    const no = this.refuse(p, i); if (no && no !== 'full') return no
+    const no = this.refuse(p, i); if (no && no !== 'full' && no !== 'far') return no
     if (this.owner[i] === p.team) return 'own'
+    // A Blast can jump one tile past the edge of your land, so all seven tiles can be new ones.
+    if (no === 'far' && !tiles[i].near.some(j => this.board.open[j] && tiles[j].near.some(k => this.owner[k] === p.team))) return 'farblast'
     if (p.charge < RULES.blastAt) return 'charge'
     p.charge = 0; p.taps++
     for (const j of [i, ...tiles[i].near]) if (this.board.open[j] && !this.board.base.has(j) && this.owner[j] !== p.team) this.hit(p, j, RULES.blastHit, true)
+    this.note(p, i, 3)
     return null
   }
 
+  // Remembers who touched a tile: 0 made it stronger, 1 hit it, 2 took it, 3 used a Blast.
+  note(p, i, kind) { if (this.moves.length < 200) this.moves.push({ p, i, kind }) }
+
+  // The real person with a name who has taken the most tiles wears the crown. Bots never can.
+  // Someone has to pass the king, not just draw level.
+  king() {
+    let best = null
+    for (const p of this.players.values()) if (p.name && p.won >= RULES.kingAt && (!best || p.won > best.won || (p.won === best.won && p.n === this.crown))) best = p
+    this.crown = best ? best.n : 0
+    return best
+  }
+  kingCard() { const k = this.king(); return k && { n: k.n, name: k.name, title: k.title || 0, team: k.team, won: k.won } }
+
   hit(p, i, power, blast) {
     this.hp[i] = Math.max(0, this.hp[i] - power)
-    if (!this.hp[i]) { this.owner[i] = p.team; this.hp[i] = this.holdOf(i); p.won++; if (!blast) p.charge = Math.min(RULES.blastAt, p.charge + 1); if (this.gifts.has(i)) this.collect(p, i) }
+    if (!this.hp[i]) { this.owner[i] = p.team; this.hp[i] = this.holdOf(i); p.won++; if (!blast) p.charge = Math.min(RULES.blastAt, p.charge + 1); if (this.gifts.has(i)) this.collect(p, i)
+      // Whoever lands the final hit on a fort gets full energy and a ready Blast.
+      if (this.board.fort.has(i)) { p.energy = RULES.energy; p.charge = RULES.blastAt; if (this.falls.length < 20) this.falls.push({ i, p }) } }
     this.changed.add(i)
   }
 
@@ -182,7 +203,7 @@ export class Game {
     this.people().forEach((n, t) => {
       const want = Math.max(0, this.seats - n), b = this.bots[t]
       while (b.length > want) b.pop()
-      while (b.length < want) b.push({ team: t + 1, energy: Math.floor(this.rand() * RULES.energy), at: now, next: now + this.rand() * 4000, taps: 0, won: 0 })
+      while (b.length < want) b.push({ bot: true, n: this.nextN++, team: t + 1, energy: Math.floor(this.rand() * RULES.energy), at: now, next: now + this.rand() * 4000, taps: 0, won: 0 })
     })
   }
 
@@ -275,14 +296,15 @@ export class Game {
 
   save() {
     return { board: this.board.sign, round: this.round, ends: this.ends, winner: this.winner, owner: [...this.owner], hp: [...this.hp],
-      ...(this.dayMs && { dayMs: this.dayMs, season: this.season, night: this.night, nightAt: this.nightAt, last: this.last }),
+      ...(this.dayMs && { dayMs: this.dayMs, season: this.season, night: this.night, nightAt: this.nightAt, last: this.last }), crown: this.crown,
       players: [...this.players].map(([id, { online, ...p }]) => [id, p]) }
   }
   load(s) {
     if (s.board !== this.board.sign || (s.dayMs || 0) !== this.dayMs) return false
     if (this.dayMs) Object.assign(this, { season: s.season, night: s.night, nightAt: s.nightAt, last: s.last })
     Object.assign(this, { round: s.round, ends: s.ends, winner: s.winner, owner: Uint8Array.from(s.owner), hp: Uint8Array.from(s.hp) })
-    this.players = new Map(s.players.map(([id, p]) => [id, { ...p, online: 0 }]))
+    this.players = new Map(s.players.map(([id, p]) => [id, { ...p, n: p.n || this.nextN++, online: 0 }]))
+    this.nextN = Math.max(this.nextN, ...[...this.players.values()].map(p => p.n + 1)); this.crown = s.crown || 0
     return true
   }
 }

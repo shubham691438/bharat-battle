@@ -18,7 +18,7 @@
   <p id="day" class="day" hidden></p>
   <div id="tug" class="tug" aria-hidden="true"></div>
   <ol id="table"></ol>
-  <button id="more" class="more" aria-expanded="false" aria-controls="table" hidden></button>
+  <div class="pair"><button id="more" class="more" aria-expanded="false" aria-controls="table" hidden></button><button id="king" class="more crown"></button></div>
   <div id="bar" class="crowd"><p id="crowd"></p><button id="leave">Change battle</button></div>
 </aside>
 
@@ -29,7 +29,14 @@
 
 <div id="intro" class="intro" aria-hidden="true" hidden></div>
 
+<div id="prize" class="prize" role="status" hidden></div>
+
 <p id="news" class="news" role="status" hidden></p>
+
+<div id="side" class="side">
+  <div id="ask" class="ask" role="status" hidden><p id="ask-p"></p><div class="row"><button id="ask-yes" class="main">Add my name</button><button id="ask-no">Not now</button></div></div>
+  <ul id="log" class="log" aria-hidden="true"></ul>
+</div>
 
 <section id="dock" class="dock" aria-label="Your energy" hidden>
   <p id="hint" aria-live="polite"></p>
@@ -51,6 +58,7 @@
     <button id="start" class="main wide">Start the battle</button>
     <div id="live" hidden><h3>People are playing now</h3><div id="live-list"></div></div>
   </div>
+  <p id="last" class="last" hidden></p>
   <div id="cities" class="cities" hidden></div>
   <p id="feed" class="feed" hidden></p>
   <button id="rank" class="line"></button>
@@ -61,6 +69,7 @@
   <h2 id="result-h"></h2>
   <p id="result-p"></p>
   <ol id="podium" class="podium"></ol>
+  <p id="result-king" class="habit" hidden></p>
   <p id="habit" class="habit" hidden></p>
   <button id="result-rank" class="line"></button>
   <button id="again" class="main wide">Play again</button>
@@ -73,11 +82,12 @@
   <ul>
     <li><b>Take land.</b> Tap a tile next to your colour. A dot means one tap. A number is how many taps it needs.</li>
     <li><b>Win medals.</b> All India is one war from Monday to Sunday. Every night at 9pm the top 3 cities get 3, 2 and 1 points (★). The most points on Sunday wins the week.</li>
-    <li><b>Win forts.</b> The castles are worth 20 points. A normal tile is worth 1.</li>
+    <li><b>Win forts.</b> The castles are worth 20 points, and a normal tile is worth 1. The player who lands the final hit also gets full energy and a ready Blast.</li>
     <li><b>Watch your energy.</b> Each tap uses one bar, and bars fill again by themselves.</li>
-    <li><b>Use your Blast.</b> Take 8 tiles to fill it, then hit a tile and everything around it.</li>
+    <li><b>Use your Blast.</b> Take 8 tiles to fill it, then hit a gold tile and the 6 around it. It can jump a gap of one tile.</li>
     <li><b>Grab gifts.</b> ⚡ fills your energy, 💣 fills your Blast and 🎨 paints the empty tiles nearby.</li>
     <li><b>Lead your defenders.</b> The computer runs each city’s defenders. When a person joins, they take a defender’s place. In All India, defenders rest while nobody is playing.</li>
+    <li><b>Wear the crown.</b> 🙂 is a real person and 🤖 is the computer. Add a nickname, take the most tiles of all the real players, and you’re crowned. In All India the crown is free again after 9pm.</li>
     <li><b>Play with friends.</b> Create a room under City vs city and send the link. Each friend picks their own city.</li>
     <li><b>Never give up.</b> A city far behind fills energy twice as fast, and so does everyone just before the end. In All India, a city holding more than a tenth of the map fills slower as it grows.</li>
   </ul>
@@ -91,10 +101,22 @@
   <button class="main wide close">Close</button>
 </dialog>
 
+<dialog id="throne" aria-labelledby="throne-h">
+  <h2 id="throne-h">Wear the crown</h2>
+  <p id="throne-p"></p>
+  <label class="field" for="nick">Your nickname</label>
+  <input id="nick" maxlength="16" autocomplete="nickname" autocapitalize="words" spellcheck="false" enterkeyhint="done" aria-describedby="nick-note">
+  <p id="nick-note" class="small" role="status"></p>
+  <div id="titles" class="titles" role="group" aria-label="Your title"></div>
+  <button id="nick-save" class="main wide">Save my name</button>
+  <button class="wide close" id="nick-close">Play without a name</button>
+</dialog>
+
 <dialog id="nightly" aria-labelledby="nightly-h">
   <h2 id="nightly-h"></h2>
   <p id="nightly-p"></p>
   <ol id="nightly-list" class="podium"></ol>
+  <p id="nightly-king" class="habit" hidden></p>
   <button id="nightly-share" class="wide"></button>
   <button class="main wide close">Keep playing</button>
 </dialog>

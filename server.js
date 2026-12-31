@@ -6,7 +6,7 @@ import { createHash, randomInt, timingSafeEqual } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import { WebSocketServer } from 'ws'
 import { Game } from './game.js'
-import { ALL, CITIES, CHEERS as FACES, MAX_CITIES, battleKey, citiesIn } from './public/world.js'
+import { ALL, CITIES, CHEERS as FACES, TITLES, MAX_CITIES, battleKey, citiesIn } from './public/world.js'
 
 const num = (v, d) => v === undefined || v === '' || Number.isNaN(+v) ? d : +v
 const PORT = num(process.env.PORT, 3040)
@@ -43,7 +43,8 @@ function openRoom(key, id = key) {
 }
 const main = openRoom(ALL)
 
-// Visits and players for each day (India time). No names, addresses or locations are kept.
+// Visits and players for each day (India time). No names, addresses or locations are kept here.
+// A nickname is optional. It stays with the player's score in the game, so the crown survives a restart.
 // people holds the last day each browser's random code tapped a tile, to count who comes back.
 const stats = { days: {}, today: '', ids: new Set(), people: new Map() }
 function today() {
@@ -171,9 +172,24 @@ const whole = ({ owner, hp }) => {
   for (let i = 0; i < owner.length; i++) { b[1 + i * 2] = owner[i]; b[2 + i * 2] = hp[i] }
   return b
 }
-const me = (g, p, now) => { g.refill(p, now); return { team: p.team, energy: p.energy, next: p.at - now, ms: p.ms, taps: p.taps, won: p.won, charge: p.charge } }
+const me = (g, p, now) => { g.refill(p, now); return { n: p.n, name: p.name, title: p.title, team: p.team, energy: p.energy, next: p.at - now, ms: p.ms, taps: p.taps, won: p.won, charge: p.charge } }
 const status = ({ key, game: g, pause }, now) => JSON.stringify({ t: 'status', room: key, round: g.round, left: Math.max(0, g.ends - now), winner: g.winner,
-  ...(g.dayMs && { war: { day: g.day(), night: Math.max(0, g.nightAt - now), season: g.season, last: g.last, slow: g.slow } }), scores: g.scores(), boost: g.boost, rush: g.rush, ...(g.winner !== null && { next: Math.max(0, g.ends + pause - now), ready: ready(g) }), gifts: [...g.gifts].map(([i, v]) => [i, v.kind, Math.ceil((v.until - now) / 1000)]), people: g.people(), bots: g.bots.map(b => b.length) })
+  ...(g.dayMs && { war: { day: g.day(), night: Math.max(0, g.nightAt - now), season: g.season, last: g.last, slow: g.slow } }), scores: g.scores(), boost: g.boost, rush: g.rush, king: g.kingCard(), ...(g.winner !== null && { next: Math.max(0, g.ends + pause - now), ready: ready(g) }), gifts: [...g.gifts].map(([i, v]) => [i, v.kind, Math.ceil((v.until - now) / 1000)]), people: g.people(), bots: g.bots.map(b => b.length) })
+// Nicknames are shown to everyone in the battle, so links, phone numbers and the worst words are refused.
+const RUDE = /fuck|bitch|cunt|nigg(a|er)|faggot|madarchod|b(eh|h)enchod|chutiya|bhosd|hitler|porn/, RUDE_WORDS = /^(shit|rape|rapist|sex|sexy|gand|gaand|lund|lauda|randi|harami|nazi|dick|cock|pussy|slut|whore|bot)$/
+function nickname(v) {
+  if (typeof v !== 'string') return null
+  const s = v.normalize('NFKC').replace(/\s+/g, ' ').trim()
+  if (!/^[\p{L}\p{N}][\p{L}\p{M}\p{N} '_-]{1,15}$/u.test(s) || /\p{M}{4}/u.test(s) || (s.match(/\p{N}/gu) || []).length > 4) return null
+  const plain = s.toLowerCase().replace(/[013457@$]/g, k => ({ 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' })[k] || k)
+  return RUDE.test(plain.replace(/[^\p{L}]/gu, '')) || plain.split(/[ '_-]+/).some(w => RUDE_WORDS.test(w)) ? null : s
+}
+// Who made the last moves, real people first: tile, player number (below zero for a bot), city, what they did, name.
+const SHOWN = 4
+function movesOf(g) {
+  const list = [...g.moves.filter(m => !m.p.bot), ...g.moves.filter(m => m.p.bot)].slice(0, SHOWN); g.moves.length = 0
+  return JSON.stringify({ t: 'moves', list: list.map(({ p, i, kind }) => [i, p.bot ? -p.n : p.n, p.team, kind, ...(p.name ? [p.name] : [])]) })
+}
 function toRoom(room, data) {
   for (const ws of room.sockets) {
     if (ws.readyState !== 1) continue
@@ -220,7 +236,7 @@ function seat(ws, room, city) {
   const now = Date.now(), g = room.game, team = g.board.cities.findIndex(c => c.id === city) + 1
   leave(ws); enter(ws, room); ws.peek = null
   if (room.party) send(ws, { t: 'go', key: room.key, team: city })
-  ws.player = g.player(ws.id, team, now)
+  ws.player = g.player(ws.id, team, now); if (ws.nick) Object.assign(ws.player, ws.nick)
   if (g.winner !== null) ws.player.team = team // Between rounds anyone may change side.
   ws.player.online++
   const day = today(); if (!stats.ids.has(ws.id)) { stats.ids.add(ws.id); day.players++ }
@@ -265,6 +281,12 @@ wss.on('connection', (ws, req) => {
       const g = ws.room.game, why = m.t === 'tap' ? g.tap(ws.player, m.i, now) : g.blast(ws.player, m.i)
       if (!why && ws.playedOn !== stats.today) { played(ws.id); ws.playedOn = stats.today }
       send(ws, { t: 'me', ...me(g, ws.player, now), why, i: m.i })
+    } else if (m.t === 'name' && ws.player) {
+      // An empty name gives up the crown.
+      const name = m.name === '' ? '' : nickname(m.name)
+      if (name === null || now - (ws.namedAt || 0) < 1000) return send(ws, { t: 'name', why: name === null ? 'bad' : 'slow' })
+      ws.namedAt = now; ws.nick = { name, title: TITLES[m.title] ? +m.title : 0 }; Object.assign(ws.player, ws.nick)
+      send(ws, { t: 'name', ...ws.nick }); send(ws, { t: 'me', ...me(ws.room.game, ws.player, now) }); toRoom(ws.room, status(ws.room, now))
     } else if (m.t === 'cheer' && ws.player && CHEERS > m.n && m.n >= 0 && Number.isInteger(m.n)) {
       // One cheer a second for each person, and at most eight a second in a battle.
       const room = ws.room
@@ -330,6 +352,10 @@ setInterval(() => {
     g.runBots(now)
     for (const v of g.taken) toRoom(room, JSON.stringify({ t: 'gift', ...v }))
     g.taken.length = 0
+    for (const { i, p } of g.falls) toRoom(room, JSON.stringify({ t: 'fort', i, team: p.team, n: p.bot ? -p.n : p.n, name: p.name }))
+    g.falls.length = 0
+    // Sent before the tiles, so the screen knows who changed them.
+    if (g.moves.length) { if (room.sockets.size) toRoom(room, movesOf(g)); else g.moves.length = 0 }
     if (!g.changed.size) continue
     const b = Buffer.alloc(1 + g.changed.size * 4); b[0] = 2
     let n = 1

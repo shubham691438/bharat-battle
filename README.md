@@ -18,8 +18,8 @@
 
 - **Node.js, WebSockets and canvas.** One dependency (`ws`), no framework and no build step.
 - **The server decides everything.** Browsers only send taps. Energy, captures, scores and medals are worked out on the server, so a changed page cannot cheat.
-- **Small updates.** Only the tiles that changed are sent, in a compact binary format, at under 1 KB a second per player.
-- **Tested under load.** 1,500 simulated players in 145 battles at once, on one computer: nobody was dropped, every map matched the server, and 99% of taps were answered within 15 ms.
+- **Small updates.** Only the tiles that changed are sent, in a compact binary format, at about 1.2 KB a second per player in a very busy battle.
+- **Tested under load.** 1,500 simulated players in 145 battles at once, on one computer: nobody was dropped, every map matched the server, and 99% of taps were answered within 17 ms.
 - **Survives restarts.** The week-long war is saved every 10 seconds, and players reconnect by themselves.
 
 ## Features
@@ -27,7 +27,11 @@
 - **City vs city:** pick your city and 1 to 5 rivals from 53 cities. Everyone who picks the same cities joins the same 3-minute match.
 - **Rooms:** create one under City vs city and send the link. Each friend picks their own city (up to 6 in a room), and the host starts. Someone who arrives during a match with a new city joins the next round. A link works until two hours after everyone has left, or until the server restarts.
 - **All India:** the first thing everyone sees. 12 cities on one shared map, in a war from Monday to Sunday. Every night at 9pm India time the top 3 win gold, silver and bronze, worth 3, 2 and 1 points, and level cities share a place. The most points on Sunday at 9pm wins the week, then the map is cleared. A player keeps one city for the day.
-- **Blast:** take 8 tiles to charge it, then hit a tile and everything around it.
+- **See who is playing:** a marker with a name walks to each tile it touches, and a short line says who took what. 🙂 is a real person and 🤖 is a bot, always named like "Dosa Bot".
+- **The crown:** add a nickname and take the most tiles of all the real players to become King, Queen or Champion. Bots can't win it. In All India it is free again after 9pm, and in a match each round. The nickname is optional, everyone in the battle sees it, and links, phone numbers and the worst words are refused.
+- **Last day's winners:** the start screen shows who won the last day of the war, and who wore the crown.
+- **Fort prize:** whoever lands the final hit on a fort also gets full energy and a ready Blast.
+- **Blast:** take 8 tiles to charge it, then hit a tile and everything around it. It can jump one tile past your land, and the tiles in reach turn gold.
 - **Swipe:** drag from a tile you can take to take several in a row. Drag from anywhere else to move the map.
 - **Gifts:** ⚡ full energy, 💣 a ready Blast, 🎨 paint for the empty tiles around it. The first city to take the tile gets it.
 - **Comeback boost:** a city with less than half the leader's score fills energy twice as fast.
