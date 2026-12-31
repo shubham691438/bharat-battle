@@ -55,7 +55,7 @@ function go(x, y, z) {
   if (calm) { Object.assign(view, { x, y, z }); return clamp() }
   glide = { from: { ...view }, to: { x, y, z }, at: performance.now() }; dirty = true
 }
-const goHome = () => { const t = tiles[B.bases[me.team - 1]]; go(t.x, t.y, Math.max(fitZoom() * 1.2, wide <= 720 ? 62 : 72)) }
+const goHome = () => { const t = tiles[B.bases[me.team - 1]]; go(t.x, t.y, Math.max(fitZoom() * 1.2, wide <= 720 ? 86 : 72)) }
 
 const mix = (hex, a) => { const n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(255 + (v - 255) * a)).join() + ')' }
 const deep = hex => { const n = parseInt(hex.slice(1), 16); return 'rgb(' + [n >> 16, n >> 8 & 255, n & 255].map(v => Math.round(v * .62)).join() + ')' }
@@ -74,7 +74,7 @@ function lay(key) {
     box = tiles.reduce((b, t, i) => B.open[i] ? [Math.min(b[0], t.x), Math.min(b[1], t.y), Math.max(b[2], t.x), Math.max(b[3], t.y)] : b, [9e9, 9e9, -9e9, -9e9])
   }
   owner.fill(0); hp.fill(1); B.bases.forEach((i, n) => { owner[i] = n + 1; hp[i] = 5 })
-  kings = []; actors.clear(); lastBy.clear(); $('log').replaceChildren(); $('ask').hidden = true
+  landed = false; kings = []; actors.clear(); lastBy.clear(); $('log').replaceChildren(); $('ask').hidden = true
   fx.length = waves.length = 0; gifts.clear(); soon.clear(); stroke = null; cursor = hover = null; armed = false; leader = 0; streak = 0; state = null; live = ready = false; dirty = true
 }
 const corners = [...Array(6)].map((_, i) => [Math.cos((i * 60 - 30) * Math.PI / 180), Math.sin((i * 60 - 30) * Math.PI / 180)])
@@ -253,7 +253,7 @@ const canTake = i => B.open[i] && !B.base.has(i) && !ours(i) && tiles[i].near.so
 const actors = new Map(), lastBy = new Map()
 const whoIs = a => a.bot ? BOTS[a.n % BOTS.length] + ' Bot' : a.name || 'Player'
 const kn = k => k.name || 'A player'
-let kings = []
+let kings = [], landed = false
 const STAY = 6000, gapTo = (p, q) => Math.hypot(tiles[p].x - tiles[q].x, tiles[p].y - tiles[q].y)
 function onMoves(list) {
   if (!ready || (picking && mode !== 'all')) return
@@ -500,7 +500,7 @@ const night = () => state?.war ? Math.max(0, state.war.night - (performance.now(
 const when = () => night() > 21 * 36e5 ? 'tomorrow at 9pm' : 'tonight at 9pm'
 function shape() {
   const n = openList || B.cities.length <= 3 ? B.cities.length : 2
-  $('table').classList.toggle('duo', n === 2); $('table').classList.toggle('few', n > 2 && n <= 6)
+  document.querySelector('.scores').classList.toggle('open', openList); $('table').classList.toggle('duo', n === 2); $('table').classList.toggle('few', n > 2 && n <= 6)
   $('tug').hidden = B.cities.length > 6
   if ($('tug').dataset.key !== B.key) { $('tug').dataset.key = B.key; $('tug').innerHTML = B.cities.map(t => `<i style="--c:${t.color};width:${100 / n}%"></i>`).join('') }
 }
@@ -530,11 +530,11 @@ function showScores() {
   const rows = !short ? list : own && own !== list[0] ? [list[0], own] : list.slice(0, 2), season = state.war?.season
   $('more').hidden = !small; $('more').textContent = openList ? 'Hide the list' : `See all ${B.cities.length} cities`; $('more').setAttribute('aria-expanded', openList)
   $('bar').hidden = short
-  $('table').innerHTML = rows.map(t => `<li class="${me?.team === t.n + 1 ? 'mine' : ''}" style="--c:${t.color}"><i class="dot"></i><span class="name">${small ? `${placeOf(t.score)}. ` : ''}${t.name}</span><span class="tag">${t.tag}</span>${!short && season?.[t.n] ? `<span class="stars" title="Points this week">★${season[t.n]}</span>` : ''}${state.boost[t.n] && me?.team === t.n + 1 ? '<em title="Comeback boost: energy fills twice as fast">2×</em>' : ''}<b class="${t.score > (before[t.n] ?? t.score) ? 'up' : ''}">${t.score}</b></li>`).join('')
+  $('table').innerHTML = rows.map(t => `<li class="${me?.team === t.n + 1 ? 'mine' : ''}" style="--c:${t.color}"><i class="dot"></i><span class="name">${small ? `${placeOf(t.score)}. ` : ''}${t.name}</span><span class="tag">${small ? `${placeOf(t.score)}. ` : ''}${t.tag}</span>${!short && season?.[t.n] ? `<span class="stars" title="Points this week">★${season[t.n]}</span>` : ''}${state.boost[t.n] && me?.team === t.n + 1 ? '<em title="Comeback boost: energy fills twice as fast">2×</em>' : ''}<b class="${t.score > (before[t.n] ?? t.score) ? 'up' : ''}">${t.score}</b></li>`).join('')
   before = state.scores
   // Cheers need someone to see them.
   $('cheer').hidden = sum(state.people) < 2; if ($('cheer').hidden) $('faces').hidden = true
-  $('crowd').textContent = me && sum(state.people) === 1 ? `You lead ${B.cities[me.team - 1].name}’s defenders. Invite a friend!` : sum(state.people) ? `${plural(sum(state.people), 'person', 'people')} playing` : 'No one is playing yet. Be the first!'
+  $('crowd').textContent = me && sum(state.people) === 1 ? wide <= 720 ? 'Just you and the bots' : `You lead ${B.cities[me.team - 1].name}’s defenders. Invite a friend!` : sum(state.people) ? `${plural(sum(state.people), 'person', 'people')} playing` : 'No one is playing yet. Be the first!'
   if (!B.picked) B.cities.forEach((t, n) => { $('cities').children[n].querySelector('span').textContent = state.people[n] ? `${plural(state.people[n], 'person', 'people')} playing` : `${nth(placeOf(state.scores[n]))}, ${plural(state.scores[n], 'point', 'points')}` }); showFeed()
   const over = state.winner !== null && me
   if (over) {
@@ -679,7 +679,7 @@ function onKings(m) {
     // News about the whole battle's crown is bigger, so it goes first.
     if (b && b.n !== a?.n && state.king?.n !== b.n) { if (b.n === me.n) { news(`👑 You are ${TITLES[b.title]} of ${mine().name}!`, 6000); play('win'); confetti() } else news(a?.n === me.n ? `👑 ${kn(b)} is ${TITLES[b.title]} of ${mine().name} now. Win it back!` : `👑 ${kn(b)} is ${TITLES[b.title]} of ${mine().name}!`) }
   }
-  if (state) showKing()
+  if (state) { showKing(); if (picking) showPlay() }
 }
 function showTitles() { $('titles').innerHTML = TITLES.map((t, n) => `<button data-n="${n}" aria-pressed="${n === title}">${t}</button>`).join('') }
 $('titles').onclick = e => { const n = e.target.closest('button')?.dataset.n; if (n !== undefined) { title = +n; showTitles(); $('titles').children[n].focus() } }
@@ -732,7 +732,7 @@ if (invite) {
 }
 if (mode === 'all' && !invite) $('join-p').textContent = ALL_TEXT
 function lobby() {
-  picking = true; me = null; asked = null; openList = false; checked = false; again = false; queue.length = 0; $('news').hidden = true; saved.set(roomCode ? { code: roomCode, city: party?.you || null } : null)
+  document.body.classList.remove('playing'); picking = true; me = null; asked = null; openList = false; checked = false; again = false; queue.length = 0; $('news').hidden = true; saved.set(roomCode ? { code: roomCode, city: party?.you || null } : null)
   $('join').hidden = false; $('result').hidden = $('dock').hidden = $('home').hidden = $('leave').hidden = true
   const duel = mode !== 'all', inRoom = mode === 'room'
   $('live').hidden = true; $('last').hidden = true; $('rank').hidden = inRoom
@@ -742,6 +742,7 @@ function lobby() {
     $('more').hidden = $('day').hidden = true; $('bar').hidden = false; $('clock').textContent = ''; $('crowd').textContent = 'Pick cities to start a battle'; $('table').innerHTML = ''; $('tug').innerHTML = ''; $('tug').dataset.key = ''
     peeked = { key: '', people: 0 }; if (inRoom) showRoom(); else { talk({ t: 'watch', room: null }); showPicks() }
   } else { lay(ALL); talk({ t: 'watch', room: ALL }) }
+  $('play').hidden = $('pick').hidden = duel; if (!duel) showPlay()
   zoomed = false; whole()
 }
 function showPicks() {
@@ -783,7 +784,7 @@ function locate(asked) {
   navigator.geolocation.getCurrentPosition(p => {
     const at = [p.coords.longitude, p.coords.latitude], { city, km } = closest(at)
     if (km > 500) return where('You seem to be outside India. Pick any city to play for.')
-    nearMain(at)
+    if (!store.get('bb-main')) { nearMain(at); if (picking) showPlay() }
     if (!asked && touched) return
     touched = true; store.set('bb-city', city.id)
     if (!picking) return
@@ -794,9 +795,9 @@ function locate(asked) {
 $('locate').onclick = () => locate(true)
 if (!isSecureContext || !navigator.geolocation) $('locate').hidden = true
 else if (!touched) locate(false)
-nearMain(CITIES.get(picks[0]).at)
+if (makeBoard(ALL).cities.some(c => c.id === store.get('bb-main'))) near(store.get('bb-main')); else nearMain(CITIES.get(picks[0]).at)
 $('mode-duel').onclick = () => { exitRoom(); mode = 'duel'; if (!invite || invite.room === ALL) { $('join-p').className = 'plain'; $('join-p').textContent = 'Grab land for your city. Most points wins.' } lobby() }
-$('mode-all').onclick = () => { exitRoom(); mode = 'all'; if (invite?.room !== ALL || $('join-p').textContent !== allInvite) { $('join-p').className = 'plain'; $('join-p').textContent = ALL_TEXT } nearMain(CITIES.get(picks[0]).at); lobby() }
+$('mode-all').onclick = () => { exitRoom(); mode = 'all'; if (invite?.room !== ALL || $('join-p').textContent !== allInvite) { $('join-p').className = 'plain'; $('join-p').textContent = ALL_TEXT } if (!store.get('bb-main')) nearMain(CITIES.get(picks[0]).at); lobby() }
 $('live-list').onclick = e => { const key = e.target.closest('button')?.dataset.key; if (!key) return; picks = citiesIn(key); $('join-p').className = '', $('join-p').textContent = 'Tap a city below to pick your side, then start.'; lobby(); $('start').focus() }
 function showLive(rooms) {
   $('live').hidden = !rooms.length || mode === 'room'
@@ -813,7 +814,7 @@ function intro() {
   clearTimeout(introTimer); introTimer = setTimeout(() => { $('intro').hidden = true }, 1900)
 }
 function join(room, team, fresh) {
-  picking = false; me = null; again = false; asked = { room, team }; saved.set(asked)
+  document.body.classList.add('playing'); picking = false; me = null; again = false; asked = { room, team }; saved.set(asked)
   lay(room)
   live = false; $('join').hidden = true; before = []; talk({ t: 'join', id, room, team })
   if (fresh) intro()
@@ -879,14 +880,23 @@ function onParty(m) {
 }
 // The room's battle has started, or a new round has begun with different cities.
 function onGo(m) {
-  $('result').hidden = $('join').hidden = true; picking = false; me = null; again = false; asked = { room: m.key, team: m.team }
+  document.body.classList.add('playing'); $('result').hidden = $('join').hidden = true; picking = false; me = null; again = false; asked = { room: m.key, team: m.team }
   lay(m.key); before = []; play('go'); intro()
 }
 $('start').onclick = () => {
   if (mode === 'room') { play('go'); return party.you ? talk({ t: 'begin' }) : talk({ t: 'enter', id, code: roomCode, city: picks[0] }) }
  store.set('bb-city', picks[0]); store.set('bb-rivals', picks.slice(1).join()); play('go'); join(battleKey(...picks), picks[0], true) }
-$('cities').onclick = e => { const team = e.target.closest('button')?.dataset.team; if (team) { play('go'); join(ALL, team, true) } }
-$('switch').onclick = $('leave').onclick = () => { exitRoom(); lobby() }
+$('cities').onclick = e => { const team = e.target.closest('button')?.dataset.team; if (team) { play('go'); store.set('bb-main', team); near(team); join(ALL, team, true) } }
+// On a phone, one button plays for your city, and the full list opens only when you want another.
+const myMain = () => $('cities').querySelector('.friend, .near')?.dataset.team || 'jamshedpur'
+function showPlay() {
+  const id = myMain(), t = B.picked ? -1 : B.cities.findIndex(c => c.id === id), k = kings[t]
+  $('play').innerHTML = `Play for ${CITIES.get(id).name}<small></small>`
+  if (state && t >= 0) $('play').lastChild.textContent = `${nth(placeOf(state.scores[t]))} with ${plural(state.scores[t], 'point', 'points')}${k ? `. 👑 ${kn(k)}` : ''}`
+}
+$('play').onclick = () => $('cities').querySelector(`[data-team=${myMain()}]`).click()
+$('pick').onclick = () => { const on = $('join').classList.toggle('all'); $('pick').setAttribute('aria-expanded', on); $('pick').textContent = on ? 'Hide the cities' : 'Choose another city' }
+$('switch').onclick = $('leave').onclick = $('back').onclick = () => { exitRoom(); lobby() }
 
 // Cheers float up from your city for everyone in the battle.
 $('faces').innerHTML = CHEERS.map((v, n) => `<button data-n="${n}" aria-label="Send ${v}">${v}</button>`).join('')
@@ -957,22 +967,23 @@ function connect() {
       // Ignore late messages from a battle we have already left.
       if (m.room !== B.key || (picking && mode !== 'all')) return
       if (state && state.round !== m.round) { again = false; news(m.war ? 'A new week has started. Go!' : 'A new round has started. Go!'); if (me) { play('go'); intro(); before = [] } }
-      const first = !state, was = state
+      // An update for people watching can arrive just after you press Play, so your own start is the first one that comes once you are in.
+      const first = me && !landed, was = first ? null : state; if (first) landed = true
       // Someone real has just arrived.
       if (me && was && was.round === m.round) m.people.forEach((n, t) => { if (n > was.people[t]) { line(`🙂 A real player joined ${B.cities[t].name}!`, t + 1); play('ready') } })
       const boosted = me && m.boost[me.team - 1]
       if (boosted && !state?.boost[me.team - 1]) { play('ready'); news('Comeback boost! Your energy fills twice as fast.') }
       if (me && m.rush && !state?.rush) { play('ready'); news(m.war ? 'Last hour before the medals! Everyone’s energy fills faster.' : 'Final 45 seconds! Everyone’s energy fills faster.') }
       const bots = m => m.bots.reduce((a, b) => a + b, 0)
-      if (me && was && was.round === m.round && !bots(m) !== !bots(was)) news(bots(m) ? '🤖 You’re the only one here, so the bots are back.' : '🙂 Real players only! The bots have left.', 6000)
+      if (me && was && was.round === m.round && !bots(m) !== !bots(was)) news(bots(m) ? '🤖 No real rival right now, so the bots are back.' : '🙂 A real rival is here! The bots have left.', 6000)
       if (isBig()) tip('big', `${mine().name} is huge now, so its energy fills slower. Smaller cities can catch up.`)
       if (me && [...B.fort.keys()].some(canTake)) tip('fort', `The castle is a fort. Land the final hit for ${RULES.fortPoints} points, full energy and a Blast.`)
       $('energy').classList.toggle('boost', !!boosted || !!m.rush)
       gifts = new Map(m.gifts.map(([i, kind, s]) => [i, { kind, until: performance.now() + s * 1000 }]))
       for (const i of gifts.keys()) if (state && !state.gifts.some(g => g[0] === i)) { add('ring', i, { big: true, len: 800, color: '#ffb800' }); if (me && !told) { told = true; news('A gift has landed! Take its tile to get it.') } }
       dirty = true
-      state = m; stateAt = performance.now(); live = true; showScores(); showState(); showKing(); showLast(); if (was && was.round === m.round) newKing(was.king, m.king); whileAway(); keepLand(); showNight()
-      if (first && me) { if (B.picked && HEX * fitZoom() > 12) go((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, fitZoom()); else goHome() }
+      state = m; stateAt = performance.now(); live = true; showScores(); showState(); showKing(); showLast(); if (picking && mode === 'all') showPlay(); if (was && was.round === m.round) newKing(was.king, m.king); whileAway(); keepLand(); showNight()
+      if (first) { if (B.picked && HEX * fitZoom() > (wide <= 720 ? 18 : 12)) go((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, fitZoom()); else goHome() }
     } else if (m.t === 'me' && !picking) {
       if (!me) {
         if (nick) setTimeout(() => talk({ t: 'name', name: nick, title }), 0)

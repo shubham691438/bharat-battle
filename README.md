@@ -61,7 +61,7 @@ Open http://localhost:3040. Friends on the same Wi-Fi can use your computer's ne
 - A tile is 1 point and a fort is 20. The most points at the end wins.
 - In the war, bots stand still unless a real person is online and has joined or tapped in the last 5 minutes. A city that has not grown since the start wins no medal.
 - While someone plays, the cities touching theirs and the three nearest join in: they take empty land, repair, and attack that person's city. Bots never attack a city with nobody playing, so land that people win stays won overnight.
-- Bots, called defenders in the game, play only while one real person is in a battle. When two are playing they leave, and they come back when one is left. Someone who hasn't tapped for five minutes doesn't count. In a room, cities the host gave to the computer keep their bots. Bots follow the same rules and are never counted as people.
+- Bots, called defenders in the game, play until real people are playing for two different cities in a battle. Then they leave, and they come back when only one city has a real person. Friends on the same side keep them. Someone who hasn't tapped for five minutes doesn't count. In a room, cities the host gave to the computer keep their bots. Bots follow the same rules and are never counted as people.
 
 ## Settings
 
@@ -72,7 +72,7 @@ Open http://localhost:3040. Friends on the same Wi-Fi can use your computer's ne
 | `DUEL_BOTS` | 6 | Bots per side in a chosen-cities match. Longer battlefields get more |
 | `MAX_DUELS` | 300 | Most chosen-cities matches at once |
 | `MAX_ROOMS` | 2000 | Most rooms open at once |
-| `BOT_SEATS` | 8 | Bots per city in All India while one person is playing. 0 turns bots off |
+| `BOT_SEATS` | 8 | Bots per city in All India until two cities have real people. 0 turns bots off |
 | `PORT` | 3040 | Port to listen on |
 | `MAX_SOCKETS` | 5000 | Most people connected at once |
 | `DATA_DIR` | `data` | Where the All India game is saved, every 10 seconds |

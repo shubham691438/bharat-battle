@@ -205,10 +205,11 @@ export class Game {
     return c
   }
 
-  // Bots keep one person company, and follow exactly the same rules. They leave when two people are playing, and come back when one is left.
+  // Bots follow exactly the same rules as people. They leave when real people are playing for two different cities, and come back when
+  // only one city has anyone. Friends on the same side keep their bots, so they still have someone to fight.
   // Someone who has not tapped for five minutes does not count. Cities a host gave to the computer (botCities) keep their bots.
   seatBots(now) {
-    const together = this.awake(now).reduce((a, b) => a + b, 0) >= RULES.botsLeaveAt
+    const together = this.awake(now).filter(Boolean).length >= RULES.botsLeaveAt
     this.people().forEach((n, t) => {
       const want = together && !this.botCities?.has(t + 1) ? 0 : Math.max(0, this.seats - n), b = this.bots[t]
       while (b.length > want) b.pop()

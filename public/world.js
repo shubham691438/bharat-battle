@@ -201,7 +201,7 @@ export function makeBoard(key) {
 export const CHEERS = ['🔥', '💪', '😂', '😱', '👏', '🏏']
 // Surprises that drop on the map: full energy, a ready Blast, or paint for every empty tile around.
 export const GIFTS = [{ face: '⚡', name: 'full energy' }, { face: '💣', name: 'a Blast' }, { face: '🎨', name: 'a paint splash' }]
-export const RULES = { energy: 10, refillMs: 3000, duelRefillMs: 2000, botRest: 1.4, warRefillMs: 5000, warBotMs: 60000, warSettle: .05, warIdleMs: 300000, warFair: .1, warSlow: 2, warFightMs: 10000, warAttack: .4, warRepair: .25, warTake: .18, medals: [3, 2, 1], rushMs: 45000, hold: 3, max: 5, fortHold: 5, fortMax: 10, fortPoints: 20, blastAt: 8, blastHit: 2, giftEvery: 7000, giftStays: 25000, kingAt: 5, botsLeaveAt: 2 }
+export const RULES = { energy: 10, refillMs: 3000, duelRefillMs: 2000, botRest: 1.4, warRefillMs: 5000, warBotMs: 60000, warSettle: .05, warIdleMs: 300000, warFair: .1, warSlow: 2, warFightMs: 10000, warAttack: .4, warRepair: .25, warTake: .18, medals: [3, 2, 1], rushMs: 45000, hold: 3, max: 5, fortHold: 5, fortMax: 10, fortPoints: 20, blastAt: 8, blastHit: 2, giftEvery: 7000, giftStays: 25000, kingAt: 5, botsLeaveAt: 2 } // botsLeaveAt counts cities with a real person in them.
 // Computer players get names that say what they are, so nobody takes them for a person.
 export const BOTS = ['Chai', 'Dosa', 'Laddu', 'Samosa', 'Jalebi', 'Momo', 'Vada', 'Kulfi', 'Biryani', 'Paratha', 'Rasgulla', 'Lassi', 'Idli', 'Pakora', 'Barfi', 'Poha', 'Chaat', 'Halwa', 'Kachori', 'Rabdi', 'Papad', 'Mishti', 'Bhel', 'Tikki']
 export const TITLES = ['King', 'Queen', 'Champion']

@@ -14,6 +14,7 @@
 <div id="shake"><canvas id="map" tabindex="0" aria-label="Live map. Use the arrow keys to move and Enter to tap a tile."></canvas></div>
 
 <aside class="scores" aria-label="Scores">
+  <button id="back" class="back" aria-label="Leave this battle">←</button>
   <header><h1>Bharat Battle</h1><p id="clock" class="clock">--:--</p></header>
   <p id="day" class="day" hidden></p>
   <div id="tug" class="tug" aria-hidden="true"></div>
@@ -41,7 +42,7 @@
 <section id="dock" class="dock" aria-label="Your energy" hidden>
   <p id="hint" aria-live="polite"></p>
   <div class="row"><div id="energy" class="energy" role="img"></div><button id="blast" class="blast" disabled hidden><span id="blast-t">Blast 0/8</span></button></div>
-  <div class="row"><button id="invite" class="main">Invite friends</button><button id="cheer" class="face" aria-label="Send a cheer" aria-expanded="false">😀</button></div>
+  <div class="row"><button id="invite" class="main">Invite<span class="more-room"> friends</span></button><button id="cheer" class="face" aria-label="Send a cheer" aria-expanded="false">😀</button></div>
   <div id="faces" class="row faces" hidden></div>
 </section>
 
@@ -59,10 +60,12 @@
     <div id="live" hidden><h3>People are playing now</h3><div id="live-list"></div></div>
   </div>
   <p id="last" class="last" hidden></p>
+  <button id="play" class="main wide quick"></button>
+  <button id="pick" class="wide quick" aria-expanded="false" aria-controls="cities">Choose another city</button>
   <div id="cities" class="cities" hidden></div>
   <p id="feed" class="feed" hidden></p>
   <button id="rank" class="line"></button>
-  <p class="small">The computer plays for the cities while you’re alone. When two people play together, the bots leave. The map is a simple drawing for a game, not an official map.</p>
+  <p class="small">The computer plays for the cities until real people are on two different cities. Then the bots leave. The map is a simple drawing for a game, not an official map.</p>
 </section>
 
 <section id="result" class="sheet" aria-labelledby="result-h" hidden>
@@ -86,7 +89,7 @@
     <li><b>Watch your energy.</b> Each tap uses one bar, and bars fill again by themselves.</li>
     <li><b>Use your Blast.</b> Take 8 tiles to fill it, then hit a gold tile and the 6 around it. It can jump a gap of one tile.</li>
     <li><b>Grab gifts.</b> ⚡ fills your energy, 💣 fills your Blast and 🎨 paints the empty tiles nearby.</li>
-    <li><b>Lead your defenders.</b> While you’re the only person in a battle, the computer runs each city’s defenders (🤖). When a second person plays, the bots leave, and they come back if you’re alone again.</li>
+    <li><b>Lead your defenders.</b> The computer runs each city’s defenders (🤖). When real people play for two different cities, the bots leave. They come back when you have no real rival.</li>
     <li><b>Wear the crown.</b> 🙂 is a real person and 🤖 is the computer. Take the most tiles for your city and you’re its king. Take the most of everyone and you rule all of India. Add a nickname so people know it’s you. The crowns are free again after 9pm.</li>
     <li><b>Play with friends.</b> Create a room under City vs city and send the link. Each friend picks their own city.</li>
     <li><b>Never give up.</b> A city far behind fills energy twice as fast, and so does everyone just before the end. In All India, a city holding more than a tenth of the map fills slower as it grows.</li>

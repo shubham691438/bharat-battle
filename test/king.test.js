@@ -36,12 +36,13 @@ test('people see who moved, bots are marked, and bad nicknames are refused', asy
       const m = JSON.parse(d); if (m.t === 'moves') p.moves.push(...m.list); else if (m.t === 'name') p.names.push(m); else p[m.t] = m })
     await new Promise(r => p.ws.once('open', r)); p.say({ t: 'join', id, room: key, team }); return p
   }
+  const names = async n => { for (let k = 0; k < 100 && a.names.length < n; k++) await wait(50) }
   const a = await person('person-aaaa-1', 'delhi'); for (let k = 0; k < 80 && !a.moves.length; k++) await wait(50)
   assert.ok(a.moves.length && a.moves.every(m => m[1] < 0 && !m[4]), 'bots play with one person, and are marked as bots')
   const b = await person('person-bbbb-2', 'patna'); await wait(1300); b.moves.length = 0
-  for (const name of ['x', 'http://a.co', '9876543210', 'F.u.c.k', 'fu ck', 'Sh1t', '<b>hi</b>', 'a'.repeat(17), null, {}, 'Chai Bot']) a.say({ t: 'name', name }); await wait(250)
+  for (const name of ['x', 'http://a.co', '9876543210', 'F.u.c.k', 'fu ck', 'Sh1t', '<b>hi</b>', 'a'.repeat(17), null, {}, 'Chai Bot']) a.say({ t: 'name', name }); await names(11)
   assert.equal(a.names.length, 11); assert.ok(a.names.every(n => n.why === 'bad'), JSON.stringify(a.names))
-  a.say({ t: 'name', name: ' आशा  Gandhi ', title: 1 }); await wait(150); assert.deepEqual(a.names.at(-1), { t: 'name', name: 'आशा Gandhi', title: 1 })
+  a.say({ t: 'name', name: ' आशा  Gandhi ', title: 1 }); await names(12); assert.deepEqual(a.names.at(-1), { t: 'name', name: 'आशा Gandhi', title: 1 })
   const team = B.cities.findIndex(c => c.id === 'delhi') + 1
   for (let k = 0; k < 60 && !(b.status.king); k++) { const i = tiles.findIndex((x, n) => B.open[n] && !a.owner[n] && !B.fort.has(n) && x.near.some(j => a.owner[j] === team)); if (i >= 0) a.say({ t: 'tap', i }); await wait(120) }
   await wait(1200)
@@ -83,13 +84,14 @@ test('bots only touch tiles next to their land, and walk along it instead of jum
   }
 })
 
-test('bots play with one person, leave when two are playing, and come back', () => {
+test('bots leave when real people play for two cities, stay for friends on one side, and come back', () => {
   for (const o of [{ key: 'delhi-vs-patna', roundMs: 180000, seats: 6 }, { dayMs: 864e5, seats: 8 }]) {
     const g = new Game({ ...o, now: 0 }), n = () => g.bots.flat().length, a = g.player('a', 1, 0), b = g.player('b', 2, 0)
     a.online = 1; g.seatBots(0); assert.equal(n(), g.board.cities.length * o.seats - 1)
     b.online = 1; g.seatBots(0); assert.equal(n(), 0); g.runBots(100)
     a.seen = 400000; g.seatBots(400000); assert.ok(n() > 0, 'someone who left the page open does not keep the bots away')
     b.seen = 400000; g.seatBots(400000); assert.equal(n(), 0); b.online = 0; g.seatBots(400000); assert.ok(n() > 0)
+    const c = g.player('c', 1, 400000); c.online = 1; g.seatBots(400000); assert.ok(n() > 0, 'two friends on the same side keep the bots')
     b.online = 1; g.botCities = new Set([2]); g.seatBots(400000); assert.equal(g.bots[0].length, 0); assert.ok(g.bots[1].length > 0, 'a city given to the computer keeps its bots')
   }
 })
